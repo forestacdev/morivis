@@ -284,7 +284,7 @@
 		style="padding-top: env(safe-area-inset-top);"
 	>
 		<div class="pl-2">
-			<div class="relative flex h-[72px] w-full items-center max-lg:hidden">
+			<div class="relative flex h-[66px] w-full items-center max-lg:hidden">
 				{#if !$isStyleEdit && !$showDataMenu}
 					<!-- 縦棒 -->
 					<div
