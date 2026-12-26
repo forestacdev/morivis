@@ -8,7 +8,7 @@ const entry: RasterImageEntry<RasterBaseMapStyle> = {
 	type: 'raster',
 	format: {
 		type: 'image',
-		url: 'https://forestgeo.info/opendata/14_kanagawa/ls_standtype_2020/{z}/{x}/{y}.webp'
+		url: 'https://rinya-geospatial.com/tiles/ls_standtype_14/{z}/{x}/{y}.webp'
 	},
 	metaData: {
 		name: '神奈川県 レーザ林相図',

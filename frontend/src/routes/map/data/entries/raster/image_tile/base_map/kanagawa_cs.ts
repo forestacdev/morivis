@@ -8,7 +8,7 @@ const entry: RasterImageEntry<RasterBaseMapStyle> = {
 	type: 'raster',
 	format: {
 		type: 'image',
-		url: 'https://forestgeo.info/opendata/14_kanagawa/csmap_2022/{z}/{x}/{y}.webp'
+		url: 'https://rinya-geospatial.com/tiles/csmap_14/{z}/{x}/{y}.webp'
 	},
 	metaData: {
 		name: '神奈川県 CS立体図',

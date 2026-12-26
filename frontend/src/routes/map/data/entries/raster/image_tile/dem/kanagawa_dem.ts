@@ -7,7 +7,7 @@ const entry: RasterImageEntry<RasterDemStyle> = {
 	type: 'raster',
 	format: {
 		type: 'image',
-		url: 'https://forestgeo.info/opendata/14_kanagawa/dem_2022/{z}/{x}/{y}.png'
+		url: 'https://rinya-geospatial.com/tiles/dem_14/{z}/{x}/{y}.png'
 	},
 	metaData: {
 		name: '神奈川県 数値標高データ',
