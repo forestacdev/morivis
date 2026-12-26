@@ -1,55 +1,70 @@
 <script lang="ts">
-	import { fade, fly } from 'svelte/transition';
+	import { fade } from 'svelte/transition';
 
 	import type { MorivisLayerEntry } from '$routes/map/data/types';
-	import { getLayerType } from '$routes/map/utils/entries';
 	import { getLayerImage, type ImageResult } from '$routes/map/utils/image';
 	import { getBaseMapImageUrl } from '$routes/map/utils/image/vector';
-	import { activeLayerIdsStore } from '$routes/stores/layers';
 
 	interface Props {
 		dataEntry: MorivisLayerEntry;
 		isSelected: boolean;
+		onload: (id: string) => void;
+		onerror: (id: string) => void;
 	}
 
-	let { dataEntry, isSelected }: Props = $props();
-
-	let isHover = $state(false);
-
-	let isImageError = $state<boolean>(false);
-
-	let layertype = $derived.by(() => {
-		return getLayerType(dataEntry);
-	});
+	let { dataEntry, onload, onerror }: Props = $props();
+	let isBaseMapError = $state(false);
+	let imageResult = $state<ImageResult>();
 
 	// 画像読み込み完了後のクリーンアップ
 	const handleImageLoad = (_imageResult: ImageResult) => {
-		if (_imageResult.cleanup) {
-			_imageResult.cleanup();
-		}
+		if (_imageResult !== imageResult) return;
+		_imageResult.cleanup?.();
+		onload(dataEntry.id);
+	};
+	const handleImageError = (_imageResult: ImageResult) => {
+		if (_imageResult !== imageResult) return;
+		_imageResult.cleanup?.();
+		onerror(dataEntry.id);
 	};
 
-	let isAdded = $derived.by(() => {
-		return $activeLayerIdsStore.includes(dataEntry.id);
-	});
-
-	let promise = $state<Promise<ImageResult | undefined>>();
-
 	$effect(() => {
-		try {
-			promise = getLayerImage(dataEntry);
-		} catch (error) {
-			isImageError = true;
-			console.error('Error generating icon image:', error);
-			promise = Promise.resolve(undefined);
-		}
+		let current = true;
+		const id = dataEntry.id;
+		imageResult = undefined;
+		isBaseMapError = false;
+		const promise: Promise<ImageResult | undefined> = dataEntry.metaData.coverImage
+			? Promise.resolve({ url: dataEntry.metaData.coverImage })
+			: getLayerImage(dataEntry);
+		promise
+			.then((result) => {
+				if (!current) {
+					result?.cleanup?.();
+					return;
+				}
+				if (!result?.url || result.failed) {
+					result?.cleanup?.();
+					onerror(id);
+					return;
+				}
+				imageResult = result;
+			})
+			.catch((error) => {
+				if (!current) return;
+				console.error('Error generating recommended image:', error);
+				onerror(id);
+			});
+		return () => {
+			current = false;
+		};
 	});
 </script>
 
 <div class="flex w-full">
-	{#await promise then imageResult}
-		{#if imageResult}
-			{#if dataEntry.metaData.xyzImageTile && !isImageError && dataEntry.type === 'vector'}
+	{#if imageResult}
+		{#key imageResult}
+			{@const loadedImage = imageResult}
+			{#if dataEntry.metaData.xyzImageTile && !dataEntry.metaData.coverImage && !isBaseMapError && dataEntry.type === 'vector'}
 				<!-- 背景地図画像 -->
 				<img
 					transition:fade={{ duration: 200 }}
@@ -62,32 +77,27 @@
 					loading="lazy"
 					onerror={() => {
 						console.error('Image loading failed: BaseMap Image');
-						isImageError = true;
+						isBaseMapError = true;
 					}}
 				/>
 			{/if}
 			<img
 				transition:fade={{ duration: 200 }}
-				src={imageResult.url}
+				src={loadedImage.url}
 				class="c-no-drag-icon absolute h-full w-full object-cover transition-transform duration-150 {dataEntry.type ===
 					'vector' && dataEntry.format.geometryType === 'Point'
 					? 'scale-200'
 					: ''}"
 				alt={dataEntry.metaData.name}
-				onload={() => handleImageLoad(imageResult)}
+				onload={() => handleImageLoad(loadedImage)}
 				loading="lazy"
-				onerror={() => {
-					console.error('Image loading failed:', dataEntry.metaData.name);
-					isImageError = true;
-				}}
+				onerror={() => handleImageError(loadedImage)}
 			/>
 			<div class="pointer-events-none absolute h-full w-full">
 				<div class="c-vignette c-gradient absolute h-full w-full"></div>
 			</div>
-		{/if}
-	{:catch}
-		<div class="text-accent">データが取得できませんでした</div>
-	{/await}
+		{/key}
+	{/if}
 
 	<div class="bg-opacity-50 absolute bottom-0 left-0 w-full pb-2 text-center text-xs text-gray-300">
 		{dataEntry.metaData.name}

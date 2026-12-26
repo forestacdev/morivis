@@ -118,6 +118,8 @@ export const getMapImageUrl = (_layerEntry: MorivisLayerEntry): string | undefin
 // TODO: クリーンアップ関数不要？
 export interface ImageResult {
 	url: string;
+	/** 取得・生成に失敗した場合の代替画像。形式固有のアイコンとは区別する。 */
+	failed?: boolean;
 	cleanup?: () => void;
 }
 
@@ -179,16 +181,16 @@ export const getLayerImage = async (
 			if (_layerEntry.format.type === 'image') {
 				const url = await getRasterImageUrl(_layerEntry);
 				if (url) return { url };
-				return { url: generatePlaceholderImage('Raster') };
+				return { url: generatePlaceholderImage('Raster'), failed: true };
 			} else if (_layerEntry.format.type === 'pmtiles') {
 				const url = await generatePmtilesImageUrl(_layerEntry);
 				if (url) return { url };
-				return { url: generatePlaceholderImage('PMTiles') };
+				return { url: generatePlaceholderImage('PMTiles'), failed: true };
 			}
 		} else if (_layerEntry.type === 'vector') {
 			const url = await generateVectorImageUrl(_layerEntry);
 			if (url) return { url };
-			return { url: generatePlaceholderImage('Vector') };
+			return { url: generatePlaceholderImage('Vector'), failed: true };
 		} else if (_layerEntry.type === 'model') {
 			return { url: generatePlaceholderImage('3D', '#2a4a3a') };
 		}
@@ -203,7 +205,7 @@ export const getLayerImage = async (
 			: _layerEntry.type === 'model'
 			? '3D'
 			: 'Data';
-		return { url: generatePlaceholderImage(label) };
+		return { url: generatePlaceholderImage(label), failed: true };
 	}
 };
 

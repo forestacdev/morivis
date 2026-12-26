@@ -54,6 +54,10 @@
 	// Blob URLとクリーンアップ関数を管理するための状態
 
 	let isImageError = $state<boolean>(false);
+	let isImageLoading = $state(true);
+	let isBaseMapError = $state(false);
+	let imageResult = $state<ImageResult>();
+	const canInteract = $derived(!isImageLoading && !isImageError);
 
 	let layerType = $derived.by(() => {
 		return getLayerType(dataEntry);
@@ -65,9 +69,17 @@
 
 	// 画像読み込み完了後のクリーンアップ
 	const handleImageLoad = (_imageResult: ImageResult) => {
+		if (_imageResult !== imageResult) return;
+		isImageLoading = false;
 		if (_imageResult.cleanup) {
 			_imageResult.cleanup();
 		}
+	};
+	const handleImageError = (failedImage?: ImageResult) => {
+		if (failedImage && failedImage !== imageResult) return;
+		isImageError = true;
+		isImageLoading = false;
+		imageResult?.cleanup?.();
 	};
 
 	let isAdded = $derived.by(() => {
@@ -102,21 +114,35 @@
 		}
 	});
 
-	let promise = $state<Promise<ImageResult | undefined>>();
-
 	$effect(() => {
-		if (!dataEntry) {
-			promise = Promise.resolve(undefined);
-			return;
-		}
+		let current = true;
+		isImageError = false;
+		isImageLoading = true;
+		isBaseMapError = false;
+		imageResult = undefined;
+		const promise: Promise<ImageResult | undefined> = dataEntry.metaData.coverImage
+			? Promise.resolve({ url: dataEntry.metaData.coverImage })
+			: getLayerImage(dataEntry);
 
-		try {
-			promise = getLayerImage(dataEntry);
-		} catch (error) {
-			isImageError = true;
-			console.error('Error generating icon image:', error);
-			promise = Promise.resolve(undefined);
-		}
+		promise
+			.then((result) => {
+				if (!current) {
+					result?.cleanup?.();
+					return;
+				}
+				imageResult = result;
+				if (!result?.url || result.failed) handleImageError();
+			})
+			.catch((error) => {
+				if (!current) return;
+				console.error('Error generating icon image:', error);
+				handleImageError();
+			});
+
+		// 仮想リストで別のデータに切り替わった後の応答は反映しない。
+		return () => {
+			current = false;
+		};
 	});
 
 	const animateCardSpin = () => {
@@ -134,6 +160,7 @@
 	};
 
 	const addData = (id: string) => {
+		if (!canInteract) return;
 		// animateCardSpin();
 		activeLayerIdsStore.add(id);
 		showLayerAddedNotification(dataEntry);
@@ -170,7 +197,7 @@
 	};
 
 	const getHoverTransform = () => {
-		if (!isHover) return 'translate3d(0, 0, 0) scale(1) rotate(0deg)';
+		if (!isHover || !canInteract) return 'translate3d(0, 0, 0) scale(1) rotate(0deg)';
 
 		const translateX = isLeftEdge ? '20px' : isRightEdge ? '-20px' : '0';
 		const translateY = isTopEdge ? '20px' : '0';
@@ -213,14 +240,14 @@
 		? getHoverTransform()
 		: 'translate3d(0, 0, 0) scale(1) rotate(0deg)'};"
 	bind:this={container}
-	onmouseover={() => (checkPc() && !previewOnly ? (isHover = true) : null)}
+	onmouseover={() => (checkPc() && !previewOnly && canInteract ? (isHover = true) : null)}
 	onmouseleave={() => (checkPc() ? (isHover = false) : null)}
-	onfocus={() => (checkPc() && !previewOnly ? (isHover = true) : null)}
+	onfocus={() => (checkPc() && !previewOnly && canInteract ? (isHover = true) : null)}
 	onblur={() => (checkPc() ? (isHover = false) : null)}
 	role="group"
 >
 	<!-- 追加ボタン -->
-	{#if !previewOnly && isHover && !isAnimating && !isSelected}
+	{#if canInteract && !previewOnly && isHover && !isAnimating && !isSelected}
 		<div transition:fade={{ duration: 200 }} class="absolute top-2 right-2 z-10 shrink-0">
 			{#if isAdded}
 				<button
@@ -234,6 +261,8 @@
 				</button>
 			{:else}
 				<button
+					aria-label="データを追加"
+					disabled={!canInteract}
 					onclick={(e) => {
 						e.stopPropagation();
 						addData(dataEntry.id);
@@ -263,16 +292,18 @@
 		<button
 			aria-label={previewOnly ? dataEntry.metaData.name : undefined}
 			aria-pressed={previewOnly ? isSelected : undefined}
+			disabled={!canInteract}
+			aria-busy={isImageLoading}
 			onclick={() => {
-				if (!isAdded) showDataEntry = dataEntry;
+				if (canInteract && !isAdded) showDataEntry = dataEntry;
 			}}
-			class="flip-face card-front absolute inset-0 flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-lg bg-black {isHover ||
-			isSelected
+			class="flip-face card-front absolute inset-0 flex h-full w-full cursor-pointer disabled:cursor-default flex-col overflow-hidden rounded-lg bg-black {canInteract &&
+			(isHover || isSelected)
 				? 'border-accent c-set-glow shadow-lg'
 				: 'border-main'}"
 		>
 			<div class="group relative flex aspect-square w-full shrink-0 overflow-hidden bg-black">
-				{#if dataEntry.metaData.xyzImageTile && !dataEntry.metaData.coverImage && !isImageError && dataEntry.type === 'vector'}
+				{#if dataEntry.metaData.xyzImageTile && !dataEntry.metaData.coverImage && !isImageError && !isBaseMapError && dataEntry.type === 'vector'}
 					<!-- 背景地図画像 -->
 					<img
 						src={getBaseMapImageUrl(dataEntry.metaData.xyzImageTile)}
@@ -281,40 +312,23 @@
 						loading="lazy"
 						onerror={() => {
 							console.error('Image loading failed: BaseMap Image');
-							isImageError = true;
+							isBaseMapError = true;
 						}}
 					/>
 				{/if}
-				{#await promise then imageResult}
-					{#if imageResult && dataEntry}
-						{#if dataEntry.metaData.coverImage && !isImageError}
-							<img
-								src={dataEntry.metaData.coverImage}
-								class="c-no-drag-icon absolute h-full w-full object-cover transition-transform duration-150"
-								alt={dataEntry.metaData.name}
-								loading="lazy"
-								onerror={() => {
-									console.error('Image loading failed:', dataEntry.metaData.name);
-									isImageError = true;
-								}}
-							/>
-						{:else}
-							<img
-								src={imageResult.url}
-								class="c-no-drag-icon absolute h-full w-full object-cover transition-transform duration-150"
-								alt={dataEntry.metaData.name}
-								onload={() => handleImageLoad(imageResult)}
-								loading="lazy"
-								onerror={() => {
-									console.error('Image loading failed:', dataEntry.metaData.name);
-									isImageError = true;
-								}}
-							/>
-						{/if}
-					{/if}
-				{:catch}
-					<div class="text-accent">データが取得できませんでした</div>
-				{/await}
+				{#if imageResult && !isImageError}
+					{#key imageResult}
+						{@const loadedImage = imageResult}
+						<img
+							src={loadedImage.url}
+							class="c-no-drag-icon absolute h-full w-full object-cover transition-transform duration-150"
+							alt={dataEntry.metaData.name}
+							onload={() => handleImageLoad(loadedImage)}
+							loading="lazy"
+							onerror={() => handleImageError(loadedImage)}
+						/>
+					{/key}
+				{/if}
 				<div class="pointer-events-none absolute h-full w-full">
 					<div class="c-vignette absolute h-full w-full"></div>
 				</div>
@@ -327,7 +341,7 @@
 						<div class="c-gradient absolute h-full w-full"></div>
 					</div>
 				{/if}
-				{#if isHover && !isAdded && !isSelected}
+				{#if canInteract && isHover && !isAdded && !isSelected}
 					<div
 						transition:fade={{ duration: 150 }}
 						class="pointer-events-none absolute grid h-full w-full place-items-center"
@@ -340,7 +354,7 @@
 					</div>
 				{/if}
 
-				{#if isAdded && !isSelected}
+				{#if !isImageError && isAdded && !isSelected}
 					<div
 						transition:fade={{ duration: 150 }}
 						class="pointer-events-none absolute grid h-full w-full place-items-center"
@@ -353,6 +367,14 @@
 					</div>
 				{/if}
 
+				{#if isImageError}
+					<div
+						class="absolute inset-0 z-10 flex items-center justify-center bg-gray-900 px-3 text-center text-sm text-gray-300"
+						role="status"
+					>
+						配信元からデータを取得できません
+					</div>
+				{/if}
 				<!-- レイヤータイプアイコン -->
 				{#if layerType}
 					<div
@@ -365,7 +387,7 @@
 				<!-- タグ -->
 				{#if !$isMobile}
 					<div class="absolute bottom-[0px] flex items-center gap-1 p-4 text-gray-300">
-						{#each dataEntry.metaData.tags as tag}
+						{#each dataEntry.metaData.tags as tag, tagIndex (tagIndex)}
 							<span class="bg-sub rounded-lg p-1 px-2 text-xs">{tag}</span>
 						{/each}
 					</div>
