@@ -115,6 +115,10 @@ const baseAttributions = {
 		name: '山形県',
 		url: 'https://www.pref.yamagata.jp/'
 	},
+	山梨県: {
+		name: '山梨県',
+		url: 'https://www.geospatial.jp/ckan/dataset/yamanashi-pointcloud-2024'
+	},
 	長野県: {
 		name: '長野県',
 		url: 'https://www.pref.nagano.lg.jp/'
@@ -203,6 +207,11 @@ const attributionData = {
 		name: '山形県（林野庁加工）',
 		url: 'https://www.geospatial.jp/ckan/organization/rinya',
 		sources: [baseAttributions.山形県, baseAttributions.林野庁]
+	},
+	山梨県_林野庁加工: {
+		name: '山梨県（林野庁加工）',
+		url: 'https://www.geospatial.jp/ckan/dataset/rinya-yamanashi-maptiles',
+		sources: [baseAttributions.山梨県, baseAttributions.林野庁]
 	},
 	長野県_林野庁加工: {
 		name: '長野県（林野庁加工）',

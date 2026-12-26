@@ -21,9 +21,13 @@ const entry: RasterImageEntry<RasterBaseMapStyle> = {
 		minZoom: 1,
 		maxZoom: 17,
 		tileSize: 256,
-		bounds: [134.02479908184284, 33.53003111653415, 134.69190445855838, 33.94442877211324],
+		bounds: [130.70763405868144, 32.507851089437054, 131.59632291338943, 33.37718972498173],
 		downloadUrl: 'https://www2.ffpri.go.jp/soilmap/data-src.html',
-		xyzImageTile: { x: 886, y: 411, z: 10 }
+		xyzImageTile: {
+			x: 28310,
+			y: 13235,
+			z: 15
+		}
 	},
 	interaction: { ...DEFAULT_RASTER_BASEMAP_INTERACTION },
 	style: { ...DEFAULT_RASTER_BASEMAP_STYLE }

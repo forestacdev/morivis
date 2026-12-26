@@ -23,7 +23,7 @@ const entry: RasterImageEntry<RasterBaseMapStyle> = {
 		tileSize: 256,
 		bounds: HIROSHIMA_BBOX,
 		downloadUrl: 'https://www2.ffpri.go.jp/soilmap/data-src.html',
-		xyzImageTile: { x: 888, y: 408, z: 10 }
+		xyzImageTile: { x: 28449, y: 13036, z: 15 }
 	},
 	interaction: { ...DEFAULT_RASTER_BASEMAP_INTERACTION },
 	style: { ...DEFAULT_RASTER_BASEMAP_STYLE }

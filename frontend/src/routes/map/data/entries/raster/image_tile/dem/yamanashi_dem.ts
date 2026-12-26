@@ -7,13 +7,15 @@ const entry: RasterImageEntry<RasterDemStyle> = {
 	type: 'raster',
 	format: {
 		type: 'image',
-		url: 'https://forestgeo.info/opendata/19_yamanashi/dem_terrainRGB_2024/{z}/{x}/{y}.png'
+		url: 'https://rinya-geospatial.com/tiles/dem_19/{z}/{x}/{y}.png'
 	},
 	metaData: {
 		name: '山梨県 数値標高データ',
-		sourceDataName: '山梨県数値標高モデル',
+		sourceDataName: '山梨県・DEM（PNG標高タイル）（林野庁加工）',
+		description:
+			'山梨県の数値標高モデルを地理院方式のPNG標高タイルに加工したデータ。標高の確認や傾斜・陰影などの地形表現に利用できる。',
 		downloadUrl: 'https://www.geospatial.jp/ckan/dataset/rinya-yamanashi-maptiles',
-		attribution: '林野庁',
+		attribution: '山梨県_林野庁加工',
 		location: '山梨県',
 		tags: ['DEM', '地形', '0.5m解像度'],
 		minZoom: 8,
@@ -29,7 +31,7 @@ const entry: RasterImageEntry<RasterDemStyle> = {
 		...DEFAULT_RASTER_DEM_STYLE,
 		visualization: {
 			...DEFAULT_RASTER_DEM_STYLE.visualization,
-			demType: 'mapbox'
+			demType: 'gsi'
 		}
 	}
 };
