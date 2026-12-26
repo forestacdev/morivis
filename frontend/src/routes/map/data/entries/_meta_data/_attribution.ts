@@ -178,6 +178,30 @@ const attributionData = {
 	...baseAttributions,
 
 	// 二次加工データ
+	京都府_林野庁加工: {
+		name: '京都府（林野庁加工）',
+		url: 'https://www.geospatial.jp/ckan/dataset/rinya-kyoto-maptiles'
+	},
+	宮城県_林野庁加工: {
+		name: '宮城県（林野庁加工）',
+		url: 'https://www.geospatial.jp/ckan/dataset/rinya-miyagi-maptiles'
+	},
+	東京都_林野庁加工: {
+		name: '東京都（林野庁加工）',
+		url: 'https://www.geospatial.jp/ckan/dataset/rinya-tokyo-maptiles'
+	},
+	富山県_林野庁加工: {
+		name: '富山県（林野庁加工）',
+		url: 'https://www.geospatial.jp/ckan/dataset/rinya-toyama-maptiles'
+	},
+	滋賀県_林野庁加工: {
+		name: '滋賀県（林野庁加工）',
+		url: 'https://www.geospatial.jp/ckan/dataset/rinya-shiga-maptiles'
+	},
+	長崎県_林野庁加工: {
+		name: '長崎県（林野庁加工）',
+		url: 'https://www.geospatial.jp/ckan/dataset/rinya-nagasaki-maptiles'
+	},
 	大阪府_林野庁加工: {
 		name: '大阪府（林野庁加工）',
 		url: 'https://www.geospatial.jp/ckan/organization/rinya',
