@@ -22,7 +22,7 @@ const entry: RasterImageEntry<RasterDemStyle> = {
 		maxZoom: 18,
 		tileSize: 256,
 		bounds: NAGANO_INATANI_BBOX,
-		xyzImageTile: { x: 28938, y: 12892, z: 15 }
+		xyzImageTile: { x: 28939, y: 12892, z: 15 }
 	},
 	interaction: {
 		clickable: true

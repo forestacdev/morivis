@@ -22,7 +22,7 @@ const entry: RasterImageEntry<RasterDemStyle> = {
 		tileSize: 256,
 		bounds: KUMAMOTO_BBOX,
 		downloadUrl: 'https://www.geospatial.jp/ckan/dataset/h28_kumamoto_earthquake_aerial_laser',
-		xyzImageTile: { x: 7077, y: 3305, z: 13 }
+		xyzImageTile: { x: 7078, y: 3305, z: 13 }
 	},
 	interaction: { clickable: true },
 	style: {

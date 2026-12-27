@@ -435,7 +435,7 @@
 		</button>
 
 		{#if isImageError}
-			<!-- 無効化したプレビューボタンの外に置き、リンクを操作できるようにする。 -->
+			<!-- 無効化したプレビューボタンの外に置き、リンクやボタンを操作できるようにする。 -->
 			<div
 				class="flip-face card-front absolute inset-x-0 top-0 z-10 flex aspect-square flex-col items-center justify-center gap-3 rounded-t-lg bg-gray-900 px-3 text-center text-sm text-gray-300"
 				role="status"
@@ -456,6 +456,17 @@
 					>
 						配布ページを開く
 					</a>
+				{/if}
+				{#if import.meta.env.DEV && !previewOnly && !isAdded}
+					<button
+						type="button"
+						onclick={() => {
+							showDataEntry = dataEntry;
+						}}
+						class="shrink-0 cursor-pointer rounded-full border border-white/30 px-3 py-1 text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+					>
+						それでも開く
+					</button>
 				{/if}
 			</div>
 		{/if}
