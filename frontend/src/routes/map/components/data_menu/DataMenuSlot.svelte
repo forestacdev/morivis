@@ -12,6 +12,7 @@
 	import IcRoundMinusIcon from '$lib/components/svgs/icons/ic/RoundMinusIcon.svelte';
 	import LetsIconsCheckFillIcon from '$lib/components/svgs/icons/lets-icons/CheckFillIcon.svelte';
 	import MaterialSymbolsAddIcon from '$lib/components/svgs/icons/material-symbols/AddIcon.svelte';
+	import UiLockIcon from '$lib/components/svgs/icons/ui/LockIcon.svelte';
 	import PrefectureIcon from '$lib/components/svgs/prefectures/PrefectureIcon.svelte';
 	import { getAttributionName } from '$routes/map/data/entries/_meta_data/_attribution';
 	import { getPrefectureCode } from '$routes/map/data/pref';
@@ -367,14 +368,6 @@
 					</div>
 				{/if}
 
-				{#if isImageError}
-					<div
-						class="absolute inset-0 z-10 flex items-center justify-center bg-gray-900 px-3 text-center text-sm text-gray-300"
-						role="status"
-					>
-						配信元からデータを取得できません
-					</div>
-				{/if}
 				<!-- レイヤータイプアイコン -->
 				{#if layerType}
 					<div
@@ -440,6 +433,32 @@
 				</div>
 			</div>
 		</button>
+
+		{#if isImageError}
+			<!-- 無効化したプレビューボタンの外に置き、リンクを操作できるようにする。 -->
+			<div
+				class="flip-face card-front absolute inset-x-0 top-0 z-10 flex aspect-square flex-col items-center justify-center gap-3 rounded-t-lg bg-gray-900 px-3 text-center text-sm text-gray-300"
+				role="status"
+			>
+				<div
+					class="grid size-14 shrink-0 place-items-center rounded-full border border-white/15 bg-white/5 text-gray-400 shadow-inner lg:size-16"
+					aria-hidden="true"
+				>
+					<UiLockIcon class="h-8 w-8 lg:h-9 lg:w-9" />
+				</div>
+				<p>配信元からデータを取得できません</p>
+				{#if dataEntry.metaData.downloadUrl}
+					<a
+						href={dataEntry.metaData.downloadUrl}
+						target="_blank"
+						rel="noopener noreferrer"
+						class="text-white underline underline-offset-4 hover:text-gray-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+					>
+						配布ページを開く
+					</a>
+				{/if}
+			</div>
+		{/if}
 
 		<!-- カード裏面 -->
 		<div
