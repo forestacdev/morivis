@@ -1,6 +1,7 @@
 import type { MorivisLayerEntry } from '$routes/map/data/types';
 
 import { resolveRequestUrl } from '$routes/map/utils/platform/request';
+import { generatePlaceholderImage } from './placeholder';
 import { generatePmtilesImageUrl, getRasterImageUrl } from './raster';
 import { generateVectorImageUrl } from './vector';
 
@@ -124,40 +125,6 @@ export interface ImageResult {
 }
 
 /**
- * ダミーのプレースホルダー画像を生成する
- */
-const generatePlaceholderImage = (label: string, color = '#495a54'): string => {
-	const size = 128;
-	const canvas = document.createElement('canvas');
-	canvas.width = size;
-	canvas.height = size;
-	const ctx = canvas.getContext('2d');
-	if (!ctx) return '';
-
-	ctx.fillStyle = color;
-	ctx.fillRect(0, 0, size, size);
-
-	ctx.fillStyle = '#ffffff';
-	ctx.font = 'bold 14px sans-serif';
-	ctx.textAlign = 'center';
-	ctx.textBaseline = 'middle';
-	ctx.fillText(label, size / 2, size / 2);
-
-	return canvas.toDataURL('image/png');
-};
-
-const getMbtilesPreviewLabel = (_layerEntry: MorivisLayerEntry): string => {
-	if (_layerEntry.type === 'vector') {
-		const geometryType = _layerEntry.format.geometryType;
-		if (geometryType === 'Point') return 'MBT Pt';
-		if (geometryType === 'LineString') return 'MBT Ln';
-		if (geometryType === 'Polygon') return 'MBT Pg';
-		return 'MBTiles';
-	}
-	return 'MBTiles';
-};
-
-/**
  * レイヤーの画像URLを取得する関数
  * @param _layerEntry - レイヤーエントリ
  * @returns 画像URLまたはundefined
@@ -175,37 +142,44 @@ export const getLayerImage = async (
 			return url ? { url } : undefined;
 		} else if (_layerEntry.type !== 'vector' && _layerEntry.format.type === 'mbtiles') {
 			return {
-				url: generatePlaceholderImage(getMbtilesPreviewLabel(_layerEntry), '#3d5a4f')
+				url: generatePlaceholderImage('tiles')
 			};
 		} else if (_layerEntry.type === 'raster') {
 			if (_layerEntry.format.type === 'image') {
 				const url = await getRasterImageUrl(_layerEntry);
 				if (url) return { url };
-				return { url: generatePlaceholderImage('Raster'), failed: true };
+				return { url: generatePlaceholderImage('raster'), failed: true };
 			} else if (_layerEntry.format.type === 'pmtiles') {
 				const url = await generatePmtilesImageUrl(_layerEntry);
 				if (url) return { url };
-				return { url: generatePlaceholderImage('PMTiles'), failed: true };
+				return { url: generatePlaceholderImage('tiles'), failed: true };
 			}
 		} else if (_layerEntry.type === 'vector') {
 			const url = await generateVectorImageUrl(_layerEntry);
 			if (url) return { url };
-			return { url: generatePlaceholderImage('Vector'), failed: true };
+			return { url: generatePlaceholderImage('vector'), failed: true };
 		} else if (_layerEntry.type === 'model') {
-			return { url: generatePlaceholderImage('3D', '#2a4a3a') };
+			return {
+				url: generatePlaceholderImage(
+					_layerEntry.style.type === 'point-cloud'
+						|| _layerEntry.style.type === 'gaussian-splat'
+						? 'point-cloud'
+						: 'model'
+				)
+			};
 		}
 
 		return undefined;
 	} catch (error) {
 		console.error('Error getting layer image:', error);
-		const label = _layerEntry.type === 'raster'
-			? 'Raster'
+		const kind = _layerEntry.type === 'raster'
+			? 'raster'
 			: _layerEntry.type === 'vector'
-			? 'Vector'
+			? 'vector'
 			: _layerEntry.type === 'model'
-			? '3D'
-			: 'Data';
-		return { url: generatePlaceholderImage(label), failed: true };
+			? 'model'
+			: 'data';
+		return { url: generatePlaceholderImage(kind), failed: true };
 	}
 };
 
