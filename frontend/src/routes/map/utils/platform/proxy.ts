@@ -1,8 +1,10 @@
+import type { ProxyOptions } from 'vite';
+
 /**
  * CORSプロキシ設定の唯一の定義元
  *
- * 新しいCORSエラーが出たときは STATIC_PROXY_RULES か
- * CLOUDFRONT_PUBLIC_ENV_RULES にエントリを追加するだけでよい。
+ * 配信先は STATIC_PROXY_RULES か CLOUDFRONT_PUBLIC_ENV_RULES に登録する。
+ * 開発時も本番OriginのCORS許可を検査し、本番で取得できない応答は通さない。
  * - vite.config.ts の server.proxy は buildViteProxyConfig() で自動生成
  * - MapLibre の transformRequest は devProxyTransform() で URL を書き換え
  */
@@ -24,6 +26,13 @@ interface CloudFrontPublicEnvRule {
 }
 
 type PublicEnvValues = Record<string, string | undefined>;
+
+const DEFAULT_PRODUCTION_ORIGIN = 'https://forestacdev.github.io';
+type ViteProxyRule = ProxyOptions & {
+	target: string;
+	changeOrigin: boolean;
+	rewrite: (path: string) => string;
+};
 
 const CLOUDFRONT_PUBLIC_ENV_RULES: CloudFrontPublicEnvRule[] = [
 	{ envKey: 'PUBLIC_BASE_PATH', proxyPath: '/api/cloudfront-assets' }
@@ -191,10 +200,7 @@ export const devProxyTransform = (
  */
 export const buildViteProxyConfig = (publicEnv: Record<string, string | undefined> = {}) => {
 	const proxyRules = buildRuntimeProxyRules(publicEnv);
-	const config: Record<
-		string,
-		{ target: string; changeOrigin: boolean; rewrite: (path: string) => string; }
-	> = {};
+	const config: Record<string, ViteProxyRule> = {};
 
 	for (const rule of proxyRules) {
 		const { proxyPath, target } = rule;
@@ -211,5 +217,69 @@ export const buildViteProxyConfig = (publicEnv: Record<string, string | undefine
 		rewrite: (path) => path.replace(/^\/api\/google-suggest/, '/complete/search')
 	};
 
+	const productionOrigin = new URL(
+		publicEnv.DEV_CORS_ORIGIN?.trim() || DEFAULT_PRODUCTION_ORIGIN
+	).origin;
+	if (!/^https?:\/\//u.test(productionOrigin)) {
+		throw new Error('DEV_CORS_ORIGINには本番サイトのhttp(s) Originを指定してください');
+	}
+	for (const rule of Object.values(config)) {
+		const target = new URL(rule.target);
+		// ローカル素材サーバーと、本番で同一オリジンになる配信先はCORS検査の対象外。
+		if (
+			target.origin === productionOrigin || target.hostname === 'localhost'
+			|| target.hostname.endsWith('.localhost') || target.hostname === '[::1]'
+			|| /^127\./u.test(target.hostname)
+		) continue;
+		rule.configure = createProductionCorsCheck(target.origin, productionOrigin);
+	}
+
 	return config;
+};
+
+/** 認証なしGET/HEADの応答を検査する。ブラウザのプリフライト全体を再現するものではない。 */
+const createProductionCorsCheck = (
+	target: string,
+	productionOrigin: string
+): NonNullable<ProxyOptions['configure']> =>
+proxy => {
+	const isRead = (method: string | undefined) => method === 'GET' || method === 'HEAD';
+	const warned = new Set<string>();
+	proxy.on('proxyReq', (outgoing, request) => {
+		if (!isRead(request.method)) return;
+		outgoing.setHeader('Origin', productionOrigin);
+		// localhostのCookieは配信元へ渡さず、304による検査ヘッダーの省略も避ける。
+		for (const header of ['cookie', 'if-none-match', 'if-modified-since']) {
+			outgoing.removeHeader(header);
+		}
+	});
+	proxy.on('proxyRes', (upstream, request, response) => {
+		if (!isRead(request.method)) return;
+		const allowOrigin = upstream.headers['access-control-allow-origin'];
+		if (allowOrigin === '*' || allowOrigin === productionOrigin) return;
+
+		// クエリに含まれる署名やAPIキーを診断メッセージへ出さない。
+		const url = new URL(request.url ?? '/', target);
+		const resource = `${target}${url.pathname}`;
+		const received = allowOrigin === undefined ? '(ヘッダーなし)' : JSON.stringify(allowOrigin);
+		const message = `本番Origin ${productionOrigin} から読み取れない応答です。`
+			+ ` Access-Control-Allow-Origin: ${received}`;
+		if (!warned.has(received)) {
+			console.warn(`[dev-cors] ${resource} (HTTP ${upstream.statusCode}) ${message}`);
+			warned.add(received);
+		}
+		response.writeHead(502, {
+			'Content-Type': 'application/json; charset=utf-8',
+			'Cache-Control': 'no-store',
+			'X-Morivis-Cors-Error': 'production-origin-not-allowed'
+		});
+		response.end(JSON.stringify({
+			error: 'DEV_PROXY_CORS',
+			message,
+			url: resource,
+			upstreamStatus: upstream.statusCode
+		}));
+		// http-proxyが成功応答のヘッダー・本文を転送する前に応答を完了する。
+		upstream.destroy();
+	});
 };

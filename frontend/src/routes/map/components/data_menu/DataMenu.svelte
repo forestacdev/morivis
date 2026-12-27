@@ -14,7 +14,7 @@
 	import { SUPPORTED_FILE_GROUPS, type DialogType, type UploadFiles } from '$routes/map/types';
 	import { encode } from '$routes/map/utils/data/normalize';
 	import { activeLayerIdsStore } from '$routes/stores/layers';
-	import { isMobile, showDataMenu } from '$routes/stores/ui';
+	import { isMobile, isStyleEdit, showDataMenu } from '$routes/stores/ui';
 
 	const mobileFileAccept = SUPPORTED_FILE_GROUPS.filter((group) =>
 		['gpx', 'geophoto', 'pointcloud'].includes(group.id)
@@ -155,8 +155,12 @@
 
 	let selected = $state<string>('system');
 
-	// 閉じられたときの処理
+	// カタログを開いたらスタイル編集を終了し、閉じたら検索・プレビューをリセットする。
 	showDataMenu.subscribe((value) => {
+		if (value) {
+			isStyleEdit.set(false);
+		}
+
 		if (!isShowDataMenuInitialized) {
 			isShowDataMenuInitialized = true;
 			return;

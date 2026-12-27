@@ -59,7 +59,7 @@ overrides:
 patchedDependencies:
   fgdb@1.0.0: cb83c15f68fc66908f6207a2d26cd7f03465e2e05a0c00a996bcfb98502aeb0a
   gh-pages@6.3.0: fe4dba63713bdf0253bd164dbcefa9380d698b3abc6351121b7b6e8973490c88
-  maplibre-gl@6.4.1: 749b91fbe5da8f7300cd6f5fdf5b26c1215b9556945e1114a03c584c1f6d4dad
+  maplibre-gl@6.10.0: b6c1d6c0d63ff8a2bf560e4454b07a401e5c3c665725dd691bcb610adff65c90
 
 importers:
 
@@ -351,8 +351,8 @@ importers:
         specifier: 0.1.0
         version: 0.1.0
       maplibre-gl:
-        specifier: 6.4.1
-        version: 6.4.1(patch_hash=749b91fbe5da8f7300cd6f5fdf5b26c1215b9556945e1114a03c584c1f6d4dad)
+        specifier: 6.10.0
+        version: 6.10.0(patch_hash=b6c1d6c0d63ff8a2bf560e4454b07a401e5c3c665725dd691bcb610adff65c90)
       moji:
         specifier: ^0.5.1
         version: 0.5.1
@@ -418,7 +418,7 @@ importers:
         version: 1.20.0
       terra-draw-maplibre-gl-adapter:
         specifier: ^1.0.3
-        version: 1.2.3(maplibre-gl@6.4.1(patch_hash=749b91fbe5da8f7300cd6f5fdf5b26c1215b9556945e1114a03c584c1f6d4dad))(terra-draw@1.20.0)
+        version: 1.2.3(maplibre-gl@6.10.0(patch_hash=b6c1d6c0d63ff8a2bf560e4454b07a401e5c3c665725dd691bcb610adff65c90))(terra-draw@1.20.0)
       three:
         specifier: ^0.177.0
         version: 0.177.0
@@ -2266,6 +2266,9 @@ packages:
   '@maplibre/mlt@1.1.12':
     resolution: {integrity: sha512-ZeK5w2TTeHOajcLaEQs1KZXw2V9wIKo1PmThlxlsHoXsQsYlBqLJzPOd6tJHRtGTChUY3DPPmjXRArYVvAbmZw==}
 
+  '@maplibre/mlt@1.6.1':
+    resolution: {integrity: sha512-694WeDCy2pqlrbgY6wjNLz+IUzkgOUi/2xfDhoXWXTMciiSPBS+Q7g/KNZpNwg1pJlJe12dMQ9IWMHiPugRb8g==}
+
   '@maplibre/vt-pbf@4.3.2':
     resolution: {integrity: sha512-j6p0AdjvAR19Z3XaCysle7A4ZSo08tYOzxD0Y9NQylwPAkwJJeYub5b2eVucdeDh7erhv69DahoLOevDRERRUw==}
 
@@ -3630,6 +3633,9 @@ packages:
     resolution: {integrity: sha512-br0LOmjJqr6Rt4AEkadbcNf67Zpo7EPwKsWbjnRrJIa1QYFHQBqM4C7F2WTbV8ahTEcg1Eo+Y0aWjjORInYFyA==}
     engines: {node: '>=6.0.0'}
     hasBin: true
+
+  bidi-js@1.1.0:
+    resolution: {integrity: sha512-fX1Onk0tdVPC7obPWB5EbJ1z7NVhLq4m2xZLq2YXBkxzMXIGRpNMU88n0EPgWseKl12J7zXs7qrDxPK4sRs2fg==}
 
   bigfloat@0.1.1:
     resolution: {integrity: sha512-kKEqZxc86qgQ6xe8+sN1qQ4XzgksND5QKn6CPrFyQcq/oih+Xk7CaqOD0PKjqar8oO7v4ont5bOHox+LYxD6sQ==}
@@ -5108,8 +5114,8 @@ packages:
   maplibre-contour@0.1.0:
     resolution: {integrity: sha512-H8muT7JWYE4oLbFv7L2RSbIM1NOu5JxjA9P/TQqhODDnRChE8ENoDkQIWOKgfcKNU77ypLk2ggGoh4/pt4UPLA==}
 
-  maplibre-gl@6.4.1:
-    resolution: {integrity: sha512-KzxQKtfBu/pSz1C+yW1hNS9eyj2h2lC7ufdAi6/SEt177n3oAfDfmUmslRfJdXY7ReAFBcnvwsqmiyoDhtA9GQ==}
+  maplibre-gl@6.10.0:
+    resolution: {integrity: sha512-pZIJ1/rsB1jDjT3eBTfMaeSY45lRKdCuZtqXqTnkUrn0UJO9IwtbywT5ym3/cz57MGEELwAwQSYjB/Fj9TlktQ==}
     engines: {node: '>=16.14.0', npm: '>=8.1.0'}
 
   markdown-it@14.3.2:
@@ -8694,6 +8700,10 @@ snapshots:
     dependencies:
       '@mapbox/point-geometry': 1.1.0
 
+  '@maplibre/mlt@1.6.1':
+    dependencies:
+      '@mapbox/point-geometry': 1.1.0
+
   '@maplibre/vt-pbf@4.3.2':
     dependencies:
       '@mapbox/point-geometry': 1.1.0
@@ -10067,6 +10077,10 @@ snapshots:
   base64-js@1.5.1: {}
 
   baseline-browser-mapping@2.11.28: {}
+
+  bidi-js@1.1.0:
+    dependencies:
+      require-from-string: 2.0.2
 
   bigfloat@0.1.1: {}
 
@@ -11657,7 +11671,7 @@ snapshots:
 
   maplibre-contour@0.1.0: {}
 
-  maplibre-gl@6.4.1(patch_hash=749b91fbe5da8f7300cd6f5fdf5b26c1215b9556945e1114a03c584c1f6d4dad):
+  maplibre-gl@6.10.0(patch_hash=b6c1d6c0d63ff8a2bf560e4454b07a401e5c3c665725dd691bcb610adff65c90):
     dependencies:
       '@mapbox/point-geometry': 1.1.0
       '@mapbox/tiny-sdf': 2.3.0
@@ -11665,9 +11679,10 @@ snapshots:
       '@mapbox/vector-tile': 3.0.0
       '@maplibre/geojson-vt': 6.1.2
       '@maplibre/maplibre-gl-style-spec': 26.4.4
-      '@maplibre/mlt': 1.1.12
+      '@maplibre/mlt': 1.6.1
       '@maplibre/vt-pbf': 4.3.2
       '@types/geojson': 7946.0.16
+      bidi-js: 1.1.0
       earcut: 3.2.4
       gl-matrix: 3.4.4
       kdbush: 4.1.0
@@ -12722,9 +12737,9 @@ snapshots:
       type-fest: 0.16.0
       unique-string: 2.0.0
 
-  terra-draw-maplibre-gl-adapter@1.2.3(maplibre-gl@6.4.1(patch_hash=749b91fbe5da8f7300cd6f5fdf5b26c1215b9556945e1114a03c584c1f6d4dad))(terra-draw@1.20.0):
+  terra-draw-maplibre-gl-adapter@1.2.3(maplibre-gl@6.10.0(patch_hash=b6c1d6c0d63ff8a2bf560e4454b07a401e5c3c665725dd691bcb610adff65c90))(terra-draw@1.20.0):
     dependencies:
-      maplibre-gl: 6.4.1(patch_hash=749b91fbe5da8f7300cd6f5fdf5b26c1215b9556945e1114a03c584c1f6d4dad)
+      maplibre-gl: 6.10.0(patch_hash=b6c1d6c0d63ff8a2bf560e4454b07a401e5c3c665725dd691bcb610adff65c90)
       terra-draw: 1.20.0
 
   terra-draw@1.20.0: {}

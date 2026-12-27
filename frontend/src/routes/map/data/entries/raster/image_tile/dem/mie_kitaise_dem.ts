@@ -22,7 +22,7 @@ const entry: RasterImageEntry<RasterDemStyle> = {
 		maxZoom: 18,
 		tileSize: 256,
 		bounds: MIE_KITAISE_BBOX,
-		xyzImageTile: { x: 28801, y: 12987, z: 15 }
+		xyzImageTile: { x: 28802, y: 12987, z: 15 }
 	},
 	interaction: {
 		clickable: true

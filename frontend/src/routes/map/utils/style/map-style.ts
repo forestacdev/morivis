@@ -9,6 +9,7 @@ import { MAPTERHORN_DEM_SOURCE } from '$routes/map/utils/contours/config';
 import { createLayersItems } from '$routes/map/utils/layers';
 import { createContourStyle } from '$routes/map/utils/layers/contours';
 import { createDrawLayers } from '$routes/map/utils/layers/draw';
+import { createEntryBoundsStyle } from '$routes/map/utils/layers/entry-bounds';
 import { createH3Style } from '$routes/map/utils/layers/h3';
 import { ZONE_BBOX_FILL_PATTERN_ID } from '$routes/map/utils/layers/highlight';
 import { createPlaneGridStyle } from '$routes/map/utils/layers/plane-grid';
@@ -28,6 +29,7 @@ import { MODEL_OVERLAY_METADATA_KEY } from '$routes/map/utils/three/model-overla
 import { createVoxelSpec, isGeoZarrVoxelEntry } from '$routes/map/utils/voxel/spec';
 import type { BaseMapType } from '$routes/stores/layers';
 import type { FeatureCollection } from 'geojson';
+import { createMapFontFaces } from './map-font-faces';
 
 export interface MapStyleInput {
 	entries: MorivisLayerEntry[];
@@ -101,6 +103,10 @@ export const createMapStyle = (input: MapStyleInput, resources: PreparedMapStyle
 		searchGeojsonData
 	} = input;
 	const previewEntries = input.previewEntries ?? (showDataEntry ? [showDataEntry] : []);
+	const entryBoundsStyle = createEntryBoundsStyle([
+		...(!isIsolatedPreview ? entries : []),
+		...previewEntries
+	]);
 	const { prepared, previewPrepared, referenceStyle, contourDem } = resources;
 	const previewOptions = {
 		mode: 'preview',
@@ -309,6 +315,7 @@ export const createMapStyle = (input: MapStyleInput, resources: PreparedMapStyle
 		version: 8,
 		sprite: MAP_SPRITE_DATA_PATH,
 		glyphs: MAP_FONT_DATA_PATH,
+		'font-faces': createMapFontFaces(),
 		projection: {
 			type: isGlobe ? 'globe' : 'mercator'
 		},
@@ -333,6 +340,7 @@ export const createMapStyle = (input: MapStyleInput, resources: PreparedMapStyle
 			} as SourceSpecification,
 
 			...previewSources,
+			...entryBoundsStyle.sources,
 			zone_bbox: {
 				type: 'geojson',
 				data: zoneBboxGeojsonData as FeatureCollection
@@ -364,6 +372,7 @@ export const createMapStyle = (input: MapStyleInput, resources: PreparedMapStyle
 			...planeGridStyle.layers,
 			...previewLayers,
 			...mcaGridLayers,
+			...entryBoundsStyle.layers,
 			...createDrawLayers(drawGeojsonData),
 			{
 				id: 'deck-reference-layer',

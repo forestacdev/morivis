@@ -7,7 +7,7 @@ const entry: RasterImageEntry<RasterDemStyle> = {
 	type: 'raster',
 	format: {
 		type: 'image',
-		url: 'https://forestgeo.info/opendata/14_kanagawa/dsm_terrainRGB_2022/{z}/{x}/{y}.png'
+		url: 'https://rinya-geospatial.com/tiles/dsm_terrainRGB_14/{z}/{x}/{y}.png'
 	},
 	metaData: {
 		name: '神奈川県 数値表層データ',
@@ -20,7 +20,7 @@ const entry: RasterImageEntry<RasterDemStyle> = {
 		maxZoom: 18,
 		tileSize: 256,
 		bounds: KANAGAWA_BBOX,
-		xyzImageTile: { x: 3621, y: 1612, z: 12 }
+		xyzImageTile: { x: 29045, y: 12933, z: 15 }
 	},
 	interaction: {
 		clickable: true

@@ -3,6 +3,7 @@
 	import Autoplay from 'embla-carousel-autoplay';
 	import emblaCarouselSvelte from 'embla-carousel-svelte';
 	import { onDestroy, tick } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { fade, fly } from 'svelte/transition';
 
 	import { getResetLayerEntries } from './context';
@@ -158,11 +159,22 @@
 	});
 
 	const LIMIT = 15;
+	const failedEntryIds = new SvelteSet<string>();
+	const readyEntryIds = new SvelteSet<string>();
+
+	const handleImageLoad = (id: string) => {
+		readyEntryIds.add(id);
+	};
+	const handleImageError = (id: string) => {
+		readyEntryIds.delete(id);
+		failedEntryIds.add(id);
+	};
 
 	let dataEntries = $derived.by(() => {
 		if (!mapBounds) return [];
 		return geoDataEntries
 			.filter((data) => !$activeLayerIdsStore.includes(data.id))
+			.filter((data) => !failedEntryIds.has(data.id))
 			.filter((data) =>
 				isBBoxOverlapping(mapBounds as [number, number, number, number], data.metaData.bounds)
 			)
@@ -189,6 +201,7 @@
 	});
 
 	const addData = (dataEntry: MorivisLayerEntry) => {
+		if (!readyEntryIds.has(dataEntry.id) || failedEntryIds.has(dataEntry.id)) return;
 		if (checkMobileWidth()) {
 			activeLayerIdsStore.add(dataEntry.id);
 			return;
@@ -198,6 +211,10 @@
 	};
 
 	const onDragStart = (e: DragEvent, dataEntry: MorivisLayerEntry) => {
+		if (!readyEntryIds.has(dataEntry.id) || failedEntryIds.has(dataEntry.id)) {
+			e.preventDefault();
+			return;
+		}
 		if (!e.dataTransfer) return;
 		e.dataTransfer.effectAllowed = 'copy';
 		e.dataTransfer.setData('application/x-entry-id', dataEntry.id);
@@ -278,7 +295,9 @@
 				<div class="flex">
 					{#each dataEntries as dataEntry, i (dataEntry.id)}
 						<button
-							draggable="true"
+							aria-label={dataEntry.metaData.name}
+							draggable={readyEntryIds.has(dataEntry.id)}
+							disabled={!readyEntryIds.has(dataEntry.id)}
 							ondragstart={(e) => onDragStart(e, dataEntry)}
 							ondragend={onDragEnd}
 							ondrop={(e) => e.stopPropagation()}
@@ -292,7 +311,12 @@
 								class="relative flex aspect-video w-[95%] shrink-0 overflow-hidden rounded-lg border bg-black
                                 {hoveredIndex === i ? 'border-accent' : 'border-sub'}"
 							>
-								<RecommendedDataImage {dataEntry} isSelected={selectedIndex === i} />
+								<RecommendedDataImage
+									{dataEntry}
+									isSelected={selectedIndex === i}
+									onload={handleImageLoad}
+									onerror={handleImageError}
+								/>
 							</div></button
 						>
 					{/each}

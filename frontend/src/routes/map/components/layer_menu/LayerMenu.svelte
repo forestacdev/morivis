@@ -533,7 +533,6 @@
 					<div
 						in:fade={{ delay: 200 }}
 						class="absolute -z-10 grid h-full w-full items-end justify-center opacity-[3%] max-lg:lg:hidden"
-						style="font-family: 'Orbitron', 'Noto Sans JP', sans-serif;"
 					>
 						<div
 							class="[&_path]:fill-base rota absolute grid aspect-square w-full -translate-x-[90px] -translate-y-[40px] scale-[1.7] -rotate-38 place-items-center px-6"

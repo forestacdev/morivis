@@ -132,6 +132,17 @@ export const TOKYO_BBOX: [number, number, number, number] = [
 	35.898404
 ];
 
+// 多摩地域の表示範囲。島しょ部を含む東京都全域のboundsは使わない。
+export const TOKYO_TAMA_BBOX: [number, number, number, number] = [138.94, 35.5, 139.6, 35.9];
+
+/* 林野庁・能登地域2024の公開カタログに記載された範囲 */
+export const NOTO_2024_BBOX: [number, number, number, number] = [
+	136.61824122,
+	36.58556867,
+	137.36526167,
+	37.85791469
+];
+
 /* 東京都23区 */
 export const TOKYO_23KU_BBOX: [number, number, number, number] = [
 	139.5627858379999964,

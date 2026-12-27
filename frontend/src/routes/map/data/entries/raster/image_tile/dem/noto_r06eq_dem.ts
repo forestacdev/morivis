@@ -22,7 +22,7 @@ const entry: RasterImageEntry<RasterDemStyle> = {
 		tileSize: 256,
 		bounds: ISHIKAWA_BBOX,
 		downloadUrl: 'https://www.geospatial.jp/ckan/dataset/r6_noto-peninsula-earthquake',
-		xyzImageTile: { x: 28866, y: 12698, z: 15 }
+		xyzImageTile: { x: 28867, y: 12698, z: 15 }
 	},
 	interaction: { clickable: true },
 	style: {

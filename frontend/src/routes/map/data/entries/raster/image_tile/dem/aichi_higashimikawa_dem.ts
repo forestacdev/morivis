@@ -23,7 +23,7 @@ const entry: RasterImageEntry<RasterDemStyle> = {
 		bounds: [136.99798827758303, 34.572235310042075, 137.8948732127684, 35.28209376976777],
 
 		downloadUrl: 'https://www.geospatial.jp/ckan/dataset/higashimikawa_079',
-		xyzImageTile: { x: 28898, y: 12986, z: 15 }
+		xyzImageTile: { x: 28899, y: 12986, z: 15 }
 	},
 	interaction: { clickable: true },
 	style: {
