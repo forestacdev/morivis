@@ -13,14 +13,41 @@ const cachedImages = new Map<PlaceholderKind, string>();
 
 /** 実データのプレビューと区別できる、形式ごとの抽象イラスト。 */
 const createPointCloud = (): string => {
-	const points: string[] = [];
-	for (let column = 0; column < 11; column++) {
-		const top = Math.round(2 + 1.5 * Math.sin(column * 0.7));
-		for (let row = top; row < 8; row++) {
-			points.push(`<circle cx="${68 + column * 12}" cy="${68 + row * 12}" r="3"/>`);
+	const surface: { depth: number; svg: string; }[] = [];
+	const sides: string[] = [];
+	for (let column = 0; column <= 12; column++) {
+		for (let row = 0; row <= 12; row++) {
+			const x = column - 6;
+			const y = row - 6;
+			const height = 12
+				+ 38 * Math.exp(-((x + 1.3) ** 2 / 10 + (y + 0.7) ** 2 / 14))
+				+ 16 * Math.exp(-((x - 3) ** 2 / 8 + (y - 2) ** 2 / 8));
+			const screenX = 128 + (x - y) * 7.1;
+			const groundY = 136 + (x + y) * 3.7;
+			const radius = 1.7 + (column + row) / 48;
+			surface.push({
+				depth: column + row,
+				svg: `<circle cx="${screenX.toFixed(1)}" cy="${(groundY - height).toFixed(1)}" r="${
+					radius.toFixed(1)
+				}" opacity="${(0.55 + height / 120).toFixed(2)}"/>`
+			});
+			// 手前の断面にも点を置き、地表面の高さと奥行きを示す。
+			if (column === 12 || row === 12) {
+				for (let level = 0; level < height - 3; level += 6) {
+					sides.push(
+						`<circle cx="${screenX.toFixed(1)}" cy="${
+							(groundY - level).toFixed(1)
+						}" r="1.3" opacity=".3"/>`
+					);
+				}
+			}
 		}
 	}
-	return `<g fill="currentColor">${points.join('')}</g>`;
+	return `
+		<path d="M128 91.6 213.2 136 128 180.4 42.8 136Z" fill="currentColor" fill-opacity=".04" stroke="currentColor" stroke-opacity=".18"/>
+		<g fill="currentColor">${sides.join('')}${
+		surface.sort((a, b) => a.depth - b.depth).map(point => point.svg).join('')
+	}</g>`;
 };
 
 const createIllustration = (kind: PlaceholderKind): string => {
@@ -69,7 +96,8 @@ export const generatePlaceholderImage = (kind: PlaceholderKind): string => {
 	if (cached) return cached;
 
 	const { label, accent, background } = themes[kind];
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+	const svg =
+		`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
 		<path fill="${background}" d="M0 0H256V256H0Z"/>
 		<g color="${accent}">${createIllustration(kind)}</g>
 		<text x="128" y="215" text-anchor="middle" fill="${accent}" font-family="system-ui,sans-serif" font-size="13" font-weight="600" letter-spacing="1.2">${label}</text>

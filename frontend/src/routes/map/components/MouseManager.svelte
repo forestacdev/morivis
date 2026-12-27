@@ -24,7 +24,10 @@
 		HighlightLayerRegistry
 	} from '$routes/map/utils/layers/highlight';
 	import { getMorivisLayerRole } from '$routes/map/utils/layers/id';
-	import { getPoiLayerInteraction } from '$routes/map/utils/layers/interaction';
+	import {
+		getEntryBoundsInteraction,
+		getPoiLayerInteraction
+	} from '$routes/map/utils/layers/interaction';
 	import { isPointInBbox } from '$routes/map/utils/map/bbox';
 	import { attachLongPress } from '$routes/map/utils/map/long-press';
 	import type { LngLat, MapMouseEvent, MapGeoJSONFeature } from '$routes/map/utils/maplibre';
@@ -159,21 +162,28 @@
 	});
 
 	let stylePoiIds: string[] = [];
+	let entryBoundsIds: string[] = [];
 	onMount(() =>
 		mapStore.onSetStyle((style) => {
 			stylePoiIds = style.layers
 				.filter((layer) => getPoiLayerInteraction(layer.metadata) !== null)
+				.map((layer) => layer.id);
+			entryBoundsIds = style.layers
+				.filter((layer) => getEntryBoundsInteraction(layer.metadata) !== null)
 				.map((layer) => layer.id);
 		})
 	);
 
 	const getClickableTargetLayerIds = () => {
 		// クリック対象になりうるレイヤーIDを集め、ハイライト表示専用レイヤーは除外する。
-		return [...$clickableVectorIds, ...ADDITIONAL_CLICKABLE_LAYER_IDS, ...stylePoiIds].filter(
-			(layerId) => {
-				return !layerId.startsWith('@highlight_');
-			}
-		);
+		return [
+			...$clickableVectorIds,
+			...ADDITIONAL_CLICKABLE_LAYER_IDS,
+			...stylePoiIds,
+			...entryBoundsIds
+		].filter((layerId) => {
+			return !layerId.startsWith('@highlight_');
+		});
 	};
 
 	const getExistingClickableLayerIds = () => {
@@ -579,14 +589,35 @@
 		});
 	};
 
+	const handleEntryBoundsClick = (e: MapMouseEvent) => {
+		const layers = entryBoundsIds.filter((id) => mapStore.getLayer(id) !== undefined);
+		if (!layers.length) return false;
+		const feature = mapStore.queryRenderedFeatures(e.point, { layers })[0];
+		const target = getEntryBoundsInteraction(feature?.layer.metadata);
+		if (!feature || !target) return false;
+
+		clearSearchHighlight();
+		clearContextMenuMarker();
+		setSelectedHighlight(null);
+		featureMenuData = null;
+		clickedLayerIds = [getLogicalLayerIdFromLayer(feature.layer)];
+		getThreeJsManager()?.clearModelHighlight();
+		mapStore.flyTo(new maplibregl.LngLat(...target.center), {
+			zoom: target.zoom,
+			duration: 1000
+		});
+		return true;
+	};
+
 	mapStore.onClick(async (e: MapMouseEvent) => {
 		if ($isDrawMode) return;
 		if (longPress?.shouldSuppressClick()) return;
 		if ($isMobile && contextMenuState?.show) clearContextMenuMarker();
 		showMarker = false;
-		// プレブュー中はクリック処理を行わない
-		if (showDataEntry) return;
 		try {
+			if (handleEntryBoundsClick(e)) return;
+			// プレビュー中は範囲からのズームだけを受け付ける。
+			if (showDataEntry) return;
 			// デバッグ用コード
 			clickDebug(e);
 

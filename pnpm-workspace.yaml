@@ -71,4 +71,4 @@ allowBuilds:
 patchedDependencies:
   fgdb@1.0.0: patches/fgdb@1.0.0.patch
   gh-pages@6.3.0: patches/gh-pages@6.3.0.patch
-  maplibre-gl@6.4.1: patches/maplibre-gl@6.4.1.patch
+  maplibre-gl@6.10.0: patches/maplibre-gl@6.10.0.patch

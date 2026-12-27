@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getPoiLayerInteraction } from './interaction';
+import { getEntryBoundsInteraction, getPoiLayerInteraction } from './interaction';
 
 describe('スタイルのPOI操作定義', () => {
 	it('POIとPlanetilerの宣言を読み取る', () => {
@@ -25,4 +25,17 @@ describe('スタイルのPOI操作定義', () => {
 			})).toEqual({ type: 'poi', osmIdEncoding: undefined });
 		}
 	);
+});
+
+it('範囲以外の操作と不正な移動先を除外する', () => {
+	for (
+		const metadata of [
+			undefined,
+			{ 'morivis:interaction': { type: 'poi' } },
+			{ 'morivis:interaction': { type: 'entry-bounds', center: [0, NaN], zoom: 8 } },
+			{ 'morivis:interaction': { type: 'entry-bounds', center: [0, 1], zoom: Infinity } }
+		]
+	) {
+		expect(getEntryBoundsInteraction(metadata)).toBeNull();
+	}
 });
