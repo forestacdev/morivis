@@ -22,7 +22,11 @@ const entry: RasterImageEntry<RasterDemStyle> = {
 		tileSize: 256,
 		bounds: NAGASAKI_BBOX,
 		downloadUrl: 'https://www.geospatial.jp/ckan/dataset/rinya-nagasaki-maptiles',
-		xyzImageTile: { x: 14099, y: 6604, z: 14 }
+		xyzImageTile: {
+			x: 28182,
+			y: 13162,
+			z: 15
+		}
 	},
 	interaction: { clickable: true },
 	style: {

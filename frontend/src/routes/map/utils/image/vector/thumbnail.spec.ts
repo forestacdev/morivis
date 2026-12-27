@@ -61,47 +61,53 @@ describe('ベクターのサムネイル', () => {
 		expect(new TextDecoder().decode(image.toWebp().slice(8, 12))).toBe('WEBP');
 	});
 
-	it('MVTタイルを取得し、source-layerと属性による色指定を反映する', async () => {
-		const source = thumbnailStyle.sources['test-vector'];
-		if (source.type !== 'geojson' || typeof source.data === 'string') {
-			throw new Error('Invalid fixture');
+	it.each(['test-features', 'test-架空の地物'])(
+		'MVTタイルを取得し、source-layer %s と属性による色指定を反映する',
+		async (sourceLayer) => {
+			const source = thumbnailStyle.sources['test-vector'];
+			if (source.type !== 'geojson' || typeof source.data === 'string') {
+				throw new Error('Invalid fixture');
+			}
+			const tileIndex = geojsonVt(source.data, {});
+			const style = createThumbnailStyle(thumbnailStyle);
+			style.sources = {
+				'test-vector': {
+					type: 'vector',
+					tiles: ['https://test.invalid/tiles/{z}/{x}/{y}.pbf'],
+					maxzoom: 4
+				}
+			};
+			style.layers = style.layers.map(layer => ({ ...layer, 'source-layer': sourceLayer }));
+			const requested: string[] = [];
+			const renderer = await MapRenderer.init(style, {
+				wasm: await WebAssembly.compile(
+					readFileSync(
+						createRequire(import.meta.url).resolve('@ml2drender/wasm/renderer.wasm')
+					)
+				),
+				cache: { ttlMs: 0 },
+				loadResource: async url => {
+					requested.push(url);
+					const [z, x, y] = new URL(url).pathname.slice('/tiles/'.length).replace(
+						'.pbf',
+						''
+					)
+						.split('/').map(Number);
+					const tile = tileIndex.getTile(z, x, y);
+					return tile
+						? new Uint8Array(vtpbf.fromGeojsonVt({
+							[sourceLayer]: tile as unknown as ReturnType<typeof geojsonVt>
+						}))
+						: null;
+				}
+			});
+			const image = await renderer.renderView(createThumbnailView([-3, -3, 3, 3]));
+			expect(requested.length).toBeGreaterThan(0);
+			const bluePixels = image.data.filter((value, index) =>
+				index % 4 === 2 && value === 255 && image.data[index - 1] === 0
+				&& image.data[index - 2] === 0
+			);
+			expect(bluePixels.length).toBeGreaterThan(0);
 		}
-		const tileIndex = geojsonVt(source.data, {});
-		const style = createThumbnailStyle(thumbnailStyle);
-		style.sources = {
-			'test-vector': {
-				type: 'vector',
-				tiles: ['https://test.invalid/tiles/{z}/{x}/{y}.pbf'],
-				maxzoom: 4
-			}
-		};
-		style.layers = style.layers.map(layer => ({ ...layer, 'source-layer': 'test-features' }));
-		const requested: string[] = [];
-		const renderer = await MapRenderer.init(style, {
-			wasm: await WebAssembly.compile(
-				readFileSync(
-					createRequire(import.meta.url).resolve('@ml2drender/wasm/renderer.wasm')
-				)
-			),
-			cache: { ttlMs: 0 },
-			loadResource: async url => {
-				requested.push(url);
-				const [z, x, y] = new URL(url).pathname.slice('/tiles/'.length).replace('.pbf', '')
-					.split('/').map(Number);
-				const tile = tileIndex.getTile(z, x, y);
-				return tile
-					? new Uint8Array(vtpbf.fromGeojsonVt({
-						'test-features': tile as unknown as ReturnType<typeof geojsonVt>
-					}))
-					: null;
-			}
-		});
-		const image = await renderer.renderView(createThumbnailView([-3, -3, 3, 3]));
-		expect(requested.length).toBeGreaterThan(0);
-		const bluePixels = image.data.filter((value, index) =>
-			index % 4 === 2 && value === 255 && image.data[index - 1] === 0
-			&& image.data[index - 2] === 0
-		);
-		expect(bluePixels.length).toBeGreaterThan(0);
-	});
+	);
 });
