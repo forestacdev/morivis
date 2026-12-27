@@ -242,6 +242,9 @@ importers:
       bz2:
         specifier: ^1.0.1
         version: 1.0.1
+      cancelable-promise-jq:
+        specifier: npm:easy-cancelable-promise@1.0.3
+        version: easy-cancelable-promise@1.0.3
       chroma-js:
         specifier: ^3.1.2
         version: 3.2.0
@@ -343,7 +346,7 @@ importers:
         version: 3.10.2
       landxml:
         specifier: ^0.9.1
-        version: 0.9.1(cancelable-promise-jq@2.6.1)(vitest@4.1.11(@types/node@26.6.4)(jsdom@26.1.0)(msw@2.14.6(@types/node@26.6.4)(typescript@5.9.3))(vite@6.4.4(@types/node@26.6.4)(jiti@2.7.0)(lightningcss@1.30.2)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0)))
+        version: 0.9.1(easy-cancelable-promise@1.0.3)(vitest@4.1.11(@types/node@26.6.4)(jsdom@26.1.0)(msw@2.14.6(@types/node@26.6.4)(typescript@5.9.3))(vite@6.4.4(@types/node@26.6.4)(jiti@2.7.0)(lightningcss@1.30.2)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0)))
       lz4js:
         specifier: 0.2.0
         version: 0.2.0
@@ -3706,10 +3709,6 @@ packages:
   callsites@3.1.0:
     resolution: {integrity: sha512-P8BjAsXvZS+VIDUI11hHCQEv74YT67YUi5JJFNWIqL235sBmjX4+qx9Muvls5ivyNENctx46xQLQ3aTuE7ssaQ==}
     engines: {node: '>=6'}
-
-  cancelable-promise-jq@2.6.1:
-    resolution: {integrity: sha512-zjbhoOHVxM2afgmwu6+NXD/O61GsLOn82VbFdUQQf/L+0EWkiSHwoeHBET+LSldVDPPVWjsi3V6OLQCLwoZfGg==}
-    deprecated: This package is deprecated. To continue using CancelablePromise, please remove cancelable-promise-jq and migrate to easy-cancelable-promise.
 
   caniuse-lite@1.0.30001815:
     resolution: {integrity: sha512-uDybUEyfgbyJJ93J1vikTylBX31AkdVYeVPeffMQpf8XN7hSfr0oZOn4VFOIMNvtU5+rHvC5Udg2TgtJKHm23Q==}
@@ -10156,10 +10155,6 @@ snapshots:
 
   callsites@3.1.0: {}
 
-  cancelable-promise-jq@2.6.1:
-    dependencies:
-      easy-cancelable-promise: 1.0.3
-
   caniuse-lite@1.0.30001815: {}
 
   canvg@3.0.11:
@@ -10464,9 +10459,9 @@ snapshots:
 
   easy-cancelable-promise@1.0.3: {}
 
-  easy-web-worker@6.2.3(cancelable-promise-jq@2.6.1):
+  easy-web-worker@6.2.3(easy-cancelable-promise@1.0.3):
     dependencies:
-      cancelable-promise-jq: 2.6.1
+      cancelable-promise-jq: easy-cancelable-promise@1.0.3
 
   ejs@3.1.10:
     dependencies:
@@ -11531,11 +11526,11 @@ snapshots:
 
   ktx-parse@1.1.0: {}
 
-  landxml@0.9.1(cancelable-promise-jq@2.6.1)(vitest@4.1.11(@types/node@26.6.4)(jsdom@26.1.0)(msw@2.14.6(@types/node@26.6.4)(typescript@5.9.3))(vite@6.4.4(@types/node@26.6.4)(jiti@2.7.0)(lightningcss@1.30.2)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))):
+  landxml@0.9.1(easy-cancelable-promise@1.0.3)(vitest@4.1.11(@types/node@26.6.4)(jsdom@26.1.0)(msw@2.14.6(@types/node@26.6.4)(typescript@5.9.3))(vite@6.4.4(@types/node@26.6.4)(jiti@2.7.0)(lightningcss@1.30.2)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))):
     dependencies:
       '@gltf-transform/core': 3.10.1
       '@vitest/web-worker': 4.1.11(vitest@4.1.11(@types/node@26.6.4)(jsdom@26.1.0)(msw@2.14.6(@types/node@26.6.4)(typescript@5.9.3))(vite@6.4.4(@types/node@26.6.4)(jiti@2.7.0)(lightningcss@1.30.2)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0)))
-      easy-web-worker: 6.2.3(cancelable-promise-jq@2.6.1)
+      easy-web-worker: 6.2.3(easy-cancelable-promise@1.0.3)
       mproj: 0.0.7
       sax: 1.6.0
       xml-js: 1.6.11

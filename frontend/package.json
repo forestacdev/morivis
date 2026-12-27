@@ -154,6 +154,7 @@
 		"apache-arrow": "21.1.0",
 		"arcgis-pbf-parser": "^0.0.4",
 		"bz2": "^1.0.1",
+		"cancelable-promise-jq": "npm:easy-cancelable-promise@1.0.3",
 		"chroma-js": "^3.1.2",
 		"copc": "^0.0.8",
 		"d3-array": "^3.2.4",
