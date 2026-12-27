@@ -8,6 +8,7 @@
 	import { slide } from 'svelte/transition';
 
 	import Processing from './Processing.svelte';
+	import { mergeResolvedLayerEntry } from './utils/entries/catalog-hydration';
 	import type { NextPointData, StreetViewPoint, StreetViewPointGeoJson } from './types/street-view';
 	import type { ContextMenuState } from './types/ui';
 	import { getPropertiesFromPMTiles } from './utils/data/pmtiles-properties';
@@ -860,27 +861,6 @@
 			// map.triggerRepaint();
 		}
 	});
-
-	const mergeResolvedLayerEntry = (
-		currentEntry: MorivisLayerEntry,
-		resolvedEntry: MorivisLayerEntry
-	): MorivisLayerEntry => {
-		if (currentEntry.id !== resolvedEntry.id || currentEntry.type !== resolvedEntry.type) {
-			return resolvedEntry;
-		}
-
-		const currentState = 'state' in currentEntry ? currentEntry.state : undefined;
-		const resolvedState = 'state' in resolvedEntry ? resolvedEntry.state : undefined;
-		const mergedState =
-			currentEntry.metaData.needsLazyHydration === true ? resolvedState : currentState;
-
-		return {
-			...resolvedEntry,
-			style: currentEntry.style,
-			interaction: currentEntry.interaction,
-			...(mergedState ? { state: mergedState } : {})
-		} as MorivisLayerEntry;
-	};
 
 	const replaceLayerEntry = (entryId: string, resolvedEntry: MorivisLayerEntry) => {
 		if (!$activeLayerIdsStore.includes(entryId)) return;

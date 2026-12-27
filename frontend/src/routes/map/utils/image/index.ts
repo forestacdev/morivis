@@ -137,6 +137,15 @@ export const getLayerImage = async (
 	}
 
 	try {
+		// 保存済み画像・モデルの文字サムネイルには詳細を読み込まない。
+		// 動的な画像生成だけ、表示されたカードの entry を解決する。
+		if (
+			_layerEntry.metaData.needsLazyHydration && !_layerEntry.metaData.mapImage
+			&& _layerEntry.type !== 'model'
+		) {
+			const { resolveMorivisLayerEntry } = await import('$routes/map/data/entries');
+			_layerEntry = await resolveMorivisLayerEntry(_layerEntry.id) ?? _layerEntry;
+		}
 		if (_layerEntry.metaData.mapImage) {
 			const url = getMapImageUrl(_layerEntry);
 			return url ? { url } : undefined;

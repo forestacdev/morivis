@@ -7,7 +7,7 @@
 <!-- フッター余白 出典表示 -->
 
 <div
-	class="bg-main relative w-full shrink-0 p-1 pr-4 text-end text-xs font-light text-white/80 max-lg:hidden {!$showDataMenu
+	class="bg-main relative w-full shrink-0 p-1 pr-4 text-end text-xs font-normal text-white/80 max-lg:hidden {!$showDataMenu
 		? 'lg:z-10'
 		: ''}"
 >

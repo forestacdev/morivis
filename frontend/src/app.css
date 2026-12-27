@@ -27,7 +27,8 @@ body {
 	--color-error: #b63737;
 	--color-warning: #afa936;
 	--color-success: #3e948d;
-	--font-noto: Noto Sans JP;
+	--font-noto:
+		'Noto Sans JP', system-ui, 'Hiragino Kaku Gothic ProN', 'Yu Gothic', Meiryo, sans-serif;
 	--text-color-primary: #f1f1f1;
 	/* --breakpoint-lg: 1024px; */
 	--breakpoint-lg: 768px;

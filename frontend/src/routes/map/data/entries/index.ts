@@ -1,5 +1,7 @@
 import type { MorivisLayerEntry, MorivisLayerEntryCatalogItem } from '$routes/map/data/types';
+import { createCatalogResolver } from '$routes/map/utils/entries/catalog-resolver';
 import { activeLayerIdsStore } from '$routes/stores/layers';
+import staticCatalogItems from 'virtual:entry-catalog';
 
 import { encode } from '$routes/map/utils/data/normalize';
 import type { LayerType } from '$routes/map/utils/entries';
@@ -23,20 +25,7 @@ const initData = (data: MorivisLayerEntry[]) => {
 
 const isDev = !import.meta.env.PROD;
 
-type EntryModule = { default: MorivisLayerEntry; };
 type CatalogModule = { default: MorivisLayerEntryCatalogItem; };
-
-const allModules = import.meta.glob<EntryModule>(
-	[
-		'$routes/map/data/entries/**/[!_]*.ts',
-		'!$routes/map/data/entries/lazy/**',
-		'!**/index.ts',
-		'!**/*.spec.ts',
-		'!**/*.test.ts',
-		'!**/_*/**'
-	],
-	{ eager: true }
-);
 
 const lazyEntryModules = import.meta.glob<CatalogModule>(
 	[
@@ -57,7 +46,7 @@ const markEntryNeedsLazyHydration = (
 	return entry;
 };
 
-const staticEntries = Object.values(allModules).map((mod) => mod.default);
+const staticEntries = staticCatalogItems.map((item) => item.entry);
 const lazyCatalogItems = Object.values(lazyEntryModules).map((mod) => ({
 	...mod.default,
 	entry: markEntryNeedsLazyHydration(mod.default.entry, true)
@@ -67,14 +56,10 @@ const allEntries = [...staticEntries, ...lazyEntries];
 const debugEntries = isDev ? allEntries.filter((entry) => entry.id.startsWith('!')) : [];
 const hasDebugEntries = debugEntries.length > 0;
 
-const entryCatalogItems: MorivisLayerEntryCatalogItem[] = hasDebugEntries
-	? [
-		...Object.values(allModules)
-			.filter((mod) => mod.default.id.startsWith('!'))
-			.map((mod) => ({ entry: mod.default })),
-		...lazyCatalogItems.filter((item) => item.entry.id.startsWith('!'))
-	]
-	: [...Object.values(allModules).map((mod) => ({ entry: mod.default })), ...lazyCatalogItems];
+const catalogItems = [...staticCatalogItems, ...lazyCatalogItems];
+const entryCatalogItems = hasDebugEntries
+	? catalogItems.filter((item) => item.entry.id.startsWith('!'))
+	: catalogItems;
 
 const entryCatalogMap = new Map(entryCatalogItems.map((item) => [item.entry.id, item]));
 const lazyEntryIdSet = new Set(
@@ -108,20 +93,15 @@ export const geoDataEntries = (() => {
 const cloneStyle = (style: MorivisLayerEntry['style']): MorivisLayerEntry['style'] =>
 	JSON.parse(JSON.stringify(style)) as MorivisLayerEntry['style'];
 
-const initialEntryStyleMap = new Map<string, MorivisLayerEntry['style']>(
-	entries.map((entry) => [entry.id, cloneStyle(entry.style)])
-);
-
-const resolvedLazyEntryMap = new Map<string, MorivisLayerEntry>();
-const inflightLazyEntryMap = new Map<string, Promise<MorivisLayerEntry>>();
+const initialEntryStyleMap = new Map<string, MorivisLayerEntry['style']>();
 
 export const registerInitialEntryStyle = (entry: MorivisLayerEntry) => {
-	if (initialEntryStyleMap.has(entry.id)) return;
+	if (entry.metaData.needsLazyHydration || initialEntryStyleMap.has(entry.id)) return;
 	initialEntryStyleMap.set(entry.id, cloneStyle(entry.style));
 };
 
 export const unregisterInitialEntryStyle = (entryId: string) => {
-	initialEntryStyleMap.delete(entryId);
+	if (!entryCatalogMap.has(entryId)) initialEntryStyleMap.delete(entryId);
 };
 
 export const getInitialEntryStyle = (entryId: string): MorivisLayerEntry['style'] | undefined => {
@@ -130,9 +110,8 @@ export const getInitialEntryStyle = (entryId: string): MorivisLayerEntry['style'
 	return cloneStyle(style);
 };
 
-export const findCatalogEntry = (entryId: string): MorivisLayerEntry | undefined => {
-	return entryCatalogMap.get(entryId)?.entry;
-};
+const catalogResolver = createCatalogResolver(entryCatalogMap, registerInitialEntryStyle);
+export const findCatalogEntry = catalogResolver.find;
 
 export const isLazyCatalogEntry = (entryId: string): boolean => {
 	return lazyEntryIdSet.has(entryId);
@@ -142,55 +121,36 @@ export const needsLazyHydration = (entry: MorivisLayerEntry): boolean => {
 	return entry.metaData.needsLazyHydration === true;
 };
 
-export const resolveMorivisLayerEntry = async (
-	entryId: string
-): Promise<MorivisLayerEntry | null> => {
-	const catalogItem = entryCatalogMap.get(entryId);
-	if (!catalogItem) return null;
+export const resolveMorivisLayerEntry = catalogResolver.resolve;
 
-	if (!catalogItem.loadEntry) {
-		return catalogItem.entry;
-	}
+let searchIndex: Fuse<MorivisLayerEntry> | undefined;
+const getSearchIndex = () =>
+	searchIndex ??= new Fuse(geoDataEntries, {
+		keys: ['metaData.name', 'metaData.tags', 'metaData.location', 'metaData.attribution'],
+		threshold: 0.3,
+		getFn: (obj: MorivisLayerEntry, path: string | string[]) => {
+			const values = [];
+			if (obj.metaData.name) values.push(encode(obj.metaData.name));
+			if (typeof obj.metaData.location === 'string') {
+				values.push(encode(obj.metaData.location));
+			}
+			if (typeof obj.metaData.attribution === 'string') {
+				values.push(encode(obj.metaData.attribution));
+			}
+			if (obj.metaData.tags && Array.isArray(obj.metaData.tags)) {
+				obj.metaData.tags.forEach((tag) => {
+					values.push(encode(tag));
+				});
+			}
+			return values;
+		}
+	});
 
-	const cachedEntry = resolvedLazyEntryMap.get(entryId);
-	if (cachedEntry) return cachedEntry;
-
-	const inflightEntry = inflightLazyEntryMap.get(entryId);
-	if (inflightEntry) return inflightEntry;
-
-	const loadPromise = catalogItem
-		.loadEntry()
-		.then((entry: MorivisLayerEntry) => {
-			markEntryNeedsLazyHydration(entry, false);
-			resolvedLazyEntryMap.set(entryId, entry);
-			return entry;
-		})
-		.finally(() => {
-			inflightLazyEntryMap.delete(entryId);
-		});
-
-	inflightLazyEntryMap.set(entryId, loadPromise);
-	return loadPromise;
+// 検索欄を使うまで、索引の正規化・生成を行わない。
+export const layerDataFuse = {
+	search: (...args: Parameters<Fuse<MorivisLayerEntry>['search']>) =>
+		getSearchIndex().search(...args)
 };
-
-export const layerDataFuse = new Fuse(geoDataEntries, {
-	keys: ['metaData.name', 'metaData.tags', 'metaData.location', 'metaData.attribution'],
-	threshold: 0.3,
-	getFn: (obj: MorivisLayerEntry, path: string | string[]) => {
-		const values = [];
-		if (obj.metaData.name) values.push(encode(obj.metaData.name));
-		if (typeof obj.metaData.location === 'string') values.push(encode(obj.metaData.location));
-		if (typeof obj.metaData.attribution === 'string') {
-			values.push(encode(obj.metaData.attribution));
-		}
-		if (obj.metaData.tags && Array.isArray(obj.metaData.tags)) {
-			obj.metaData.tags.forEach((tag) => {
-				values.push(encode(tag));
-			});
-		}
-		return values;
-	}
-});
 
 // TODO カスタムデータの削除処理
 export class EntryIdToTypeMap {

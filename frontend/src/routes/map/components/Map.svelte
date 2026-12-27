@@ -363,7 +363,7 @@
 	const styleUpdateUnsubscribers: Unsubscriber[] = [];
 
 	const getMapStyleEntries = (entries: MorivisLayerEntry[]) => {
-		return entries.filter((entry) => entry.type !== 'model');
+		return entries.filter((entry) => entry.type !== 'model' && !entry.metaData.needsLazyHydration);
 	};
 
 	const isWcsEntry = (entry: MorivisLayerEntry): entry is RasterWcsEntry<RasterBaseMapStyle> => {
