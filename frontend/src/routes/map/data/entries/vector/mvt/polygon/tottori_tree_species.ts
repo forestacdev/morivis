@@ -1,3 +1,4 @@
+import { MAP_IMAGE_BASE_PATH } from '$routes/constants';
 import { TOTTORI_BBOX } from '$routes/map/data/entries/_meta_data/_bounds';
 import {
 	TREE_SPECIES_FIELDS,
@@ -36,7 +37,8 @@ const entry: PolygonEntry<TileMetaData> = {
 		maxZoom: 18,
 		sourceLayer: '樹種ポリゴン_鳥取県',
 		bounds: TOTTORI_BBOX,
-		xyzImageTile: { x: 14282, y: 6470, z: 14 }
+		xyzImageTile: { x: 14282, y: 6470, z: 14 },
+		mapImage: `${MAP_IMAGE_BASE_PATH}/tottori_tree_species.webp`
 	},
 	properties: {
 		fields: TREE_SPECIES_FIELDS.filter((field) => !excludedFields.has(field.key)).map((field) =>

@@ -403,7 +403,7 @@ export const displayingArea = writable<string | null>(null); // 現在のエリ�
 export const isTerrain3d = writable<boolean>(false); // 3D地形の表示状態を管理するストア
 
 /** グローブ表示 */
-export const isGlobe = writable<boolean>(false); // グローブ表示の状態を管理するストア
+export const isGlobe = writable<boolean>(true); // グローブ表示の状態を管理するストア
 
 // prefecture, municipalities
 const updateSisplayingArea = async (

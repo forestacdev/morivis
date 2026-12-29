@@ -1,3 +1,4 @@
+import { MAP_IMAGE_BASE_PATH } from '$routes/constants';
 import { NOTO_2024_BBOX } from '$routes/map/data/entries/_meta_data/_bounds';
 import {
 	TREE_SPECIES_FIELDS,
@@ -35,7 +36,8 @@ const entry: PolygonEntry<TileMetaData> = {
 		maxZoom: 16,
 		sourceLayer: '樹種ポリゴン',
 		bounds: NOTO_2024_BBOX,
-		xyzImageTile: { x: 14422, y: 6365, z: 14 }
+		xyzImageTile: { x: 14422, y: 6365, z: 14 },
+		mapImage: `${MAP_IMAGE_BASE_PATH}/noto_2024_tree_species.webp`
 	},
 	properties: {
 		fields: TREE_SPECIES_FIELDS.map((field) =>

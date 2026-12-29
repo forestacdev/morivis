@@ -58,16 +58,12 @@ export const baseMapList: {
 
 /** 航空写真 */
 export const baseMapSatelliteSources: Record<string, RasterSourceSpecification> = {
-	base_usgs_imagery_only: {
+	base_mapterhorn_imagery: {
 		type: 'raster',
-		// tiles: [
-		// 	'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}'
-		// ],
-		url: `pmtiles://${ENTRY_PMTILES_RASTER_PATH}/usgs_imagery_only.pmtiles`,
-
-		tileSize: 256,
-		maxzoom: 8,
-		attribution: 'USGS'
+		url: 'https://tiles.mapterhorn.com/imagery/tilejson.json',
+		tileSize: 512,
+		// 全球画像はz13まで配信される。それ以上は拡大表示する。
+		maxzoom: 13
 	},
 	base_seamlessphoto: {
 		type: 'raster',
@@ -87,12 +83,11 @@ export const baseMapSatelliteSources: Record<string, RasterSourceSpecification> 
 
 export const baseMapSatelliteLayers: RasterLayerSpecification[] = [
 	{
-		id: 'base_map_usgs_layer',
+		id: 'base_map_mapterhorn_layer',
 		type: 'raster',
-		source: 'base_usgs_imagery_only',
-		maxzoom: 9,
+		source: 'base_mapterhorn_imagery',
 		paint: {
-			'raster-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0.9, 9, 0],
+			'raster-opacity': 0.9,
 			'raster-brightness-min': 0,
 			'raster-brightness-max': 0.8,
 			'raster-saturation': -0.1

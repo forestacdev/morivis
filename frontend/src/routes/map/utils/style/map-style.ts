@@ -421,13 +421,13 @@ export const createMapStyle = (input: MapStyleInput, resources: PreparedMapStyle
 		sky: showModelView
 			? undefined
 			: {
-				'sky-color': '#2baeff',
+				'sky-color': '#a9c7dc',
 				'sky-horizon-blend': 0.5,
-				'horizon-color': '#ffffff',
+				'horizon-color': '#edf1f4',
 				'horizon-fog-blend': 0.5,
-				'fog-color': '#2222ff',
+				'fog-color': '#b8c7d4',
 				'fog-ground-blend': 0.5,
-				'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 10, 1, 12, 0]
+				'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.65, 10, 0.65, 12, 0]
 			},
 		transition: { duration: 0, delay: 0 },
 		terrain: isTerrain3d ? terrain : undefined

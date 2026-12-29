@@ -1,3 +1,4 @@
+import { MAP_IMAGE_BASE_PATH } from '$routes/constants';
 import { EHIME_BBOX } from '$routes/map/data/entries/_meta_data/_bounds';
 import {
 	TREE_SPECIES_FIELDS,
@@ -36,7 +37,8 @@ const entry: PolygonEntry<TileMetaData> = {
 		maxZoom: 18,
 		sourceLayer: '樹種ポリゴン_愛媛県',
 		bounds: EHIME_BBOX,
-		xyzImageTile: { x: 7130, y: 3275, z: 13 }
+		xyzImageTile: { x: 7130, y: 3275, z: 13 },
+		mapImage: `${MAP_IMAGE_BASE_PATH}/ehime_tree_species.webp`
 	},
 	properties: {
 		fields: [

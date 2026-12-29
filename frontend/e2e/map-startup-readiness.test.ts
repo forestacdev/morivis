@@ -79,7 +79,7 @@ const layerIds = (page: Page) =>
 	page.evaluate(() => (window as typeof window & StartupState).testLayerIds);
 const expectBackground = async (page: Page) => {
 	await expect(page.locator('canvas.maplibregl-canvas:visible').first()).toBeVisible();
-	await expect.poll(() => layerIds(page)).toContain('base_map_usgs_layer');
+	await expect.poll(() => layerIds(page)).toContain('base_map_mapterhorn_layer');
 	await expect.poll(() =>
 		page.evaluate(() => (window as typeof window & StartupState).__morivis_map_idle)
 	).toBe(true);
