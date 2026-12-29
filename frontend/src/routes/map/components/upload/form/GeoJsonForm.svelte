@@ -93,7 +93,7 @@
 			? manualEntryName.trim() || 'GeoJSONデータ'
 			: (geojsonFile?.name.replace(/\.[^.]+$/, '') ?? 'GeoJSONデータ')
 	);
-	const canUseDeckRender = $derived.by(() => {
+	const canUseThreeRender = $derived.by(() => {
 		if (!rawGeojson || !selectedGeometryType) return false;
 		return renderModeState.needsSelection(rawGeojson, selectedGeometryType);
 	});
@@ -176,7 +176,7 @@
 	});
 
 	$effect(() => {
-		if (!canUseDeckRender && renderModeState.selected !== 'geojson') {
+		if (!canUseThreeRender && renderModeState.selected !== 'geojson') {
 			renderModeState.selected = 'geojson';
 		}
 	});

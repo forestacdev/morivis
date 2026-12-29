@@ -5,13 +5,10 @@ import type { VectorEntryGeometryType } from '$routes/map/data/types/vector';
 import type { ColorMatchExpression, VectorStyle } from '$routes/map/data/types/vector/style';
 import type { FeatureCollection } from '$routes/map/types/geojson';
 import type { AnyGeometry, GeometryCollection } from '$routes/map/types/geometry';
-import {
-	canRender3dGeoJsonWithDeck,
-	has3dGeometryForType
-} from '$routes/map/utils/formats/geojson/3d';
+import { canRender3dGeoJson, has3dGeometryForType } from '$routes/map/utils/formats/geojson/3d';
 
-/** 2D（MapLibreベクター）か3D（deck.gl）のどちらで描画するか。 */
-export type GeoJsonRenderMode = 'geojson' | 'deck';
+/** 2D（MapLibreベクター）か3D（Three.js）のどちらで描画するか。 */
+export type GeoJsonRenderMode = 'geojson' | 'three';
 
 const to2dPosition = (position: number[]): [number, number] => [position[0], position[1]];
 
@@ -72,29 +69,28 @@ export const stripGeojsonZ = (geojson: FeatureCollection): FeatureCollection =>
 	}) as unknown as FeatureCollection;
 
 /**
- * 3D（deck.gl）で描画できるデータかを判定する。
+ * 3D（Three.js）で描画できるデータかを判定する。
  * 描画方式の選択UIを出すかどうかの判断にも使う。
  */
 export const canRenderGeoJsonAs3d = (
 	geojson: FeatureCollection,
 	geometryType: VectorEntryGeometryType
-): boolean =>
-	canRender3dGeoJsonWithDeck(geometryType) && has3dGeometryForType(geojson, geometryType);
+): boolean => canRender3dGeoJson(geometryType) && has3dGeometryForType(geojson, geometryType);
 
 /**
  * 描画方式を解決する。
- * 3D描画できないデータに 'deck' を指定した場合は 'geojson' に落とす。
+ * 3D描画できないデータに 'three' を指定した場合は 'geojson' に落とす。
  */
 export const resolveGeoJsonRenderMode = (
 	geojson: FeatureCollection,
 	geometryType: VectorEntryGeometryType,
 	requestedMode: GeoJsonRenderMode
 ): GeoJsonRenderMode =>
-	requestedMode === 'deck' && canRenderGeoJsonAs3d(geojson, geometryType) ? 'deck' : 'geojson';
+	requestedMode === 'three' && canRenderGeoJsonAs3d(geojson, geometryType) ? 'three' : 'geojson';
 
 /**
  * 描画方式を明示して entry を生成する。
- * 'deck' でも3D描画できないデータは自動的に2Dベクターになる。
+ * 'three' でも3D描画できないデータは自動的に2Dベクターになる。
  */
 export const createGeoJsonEntryWithMode = async ({
 	geojson,
@@ -119,7 +115,7 @@ export const createGeoJsonEntryWithMode = async ({
 	extraColorExpressions?: ColorMatchExpression[];
 	renderMode: GeoJsonRenderMode;
 }): Promise<MorivisLayerEntry | undefined> => {
-	if (resolveGeoJsonRenderMode(geojson, geometryType, renderMode) === 'deck') {
+	if (resolveGeoJsonRenderMode(geojson, geometryType, renderMode) === 'three') {
 		const entry = createGeoJson3DEntry(name, geojson, geometryType, bbox);
 
 		return {
@@ -177,5 +173,5 @@ export const createAutoGeoJsonEntry = async ({
 		attribution,
 		defaultColor,
 		colorProperty,
-		renderMode: allow3d ? 'deck' : 'geojson'
+		renderMode: allow3d ? 'three' : 'geojson'
 	});

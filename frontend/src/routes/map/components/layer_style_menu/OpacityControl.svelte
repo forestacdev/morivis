@@ -53,7 +53,7 @@
 			mapStore.setModelStyle(layerEntry);
 			return;
 		}
-		mapStore.setDeckModelVisibility(layerEntry.id, false);
+		mapStore.setModelVisibility(layerEntry.id, false);
 	};
 
 	const applyOpacity = (opacity: Opacity) => {
@@ -64,8 +64,8 @@
 			mapStore.setModelStyle(layerEntry);
 			return;
 		}
-		mapStore.setDeckModelOpacity(layerEntry.id, opacity);
-		mapStore.setDeckModelVisibility(layerEntry.id, true);
+		mapStore.setModelOpacity(layerEntry.id, opacity);
+		mapStore.setModelVisibility(layerEntry.id, true);
 	};
 </script>
 

@@ -8,9 +8,10 @@ import type {
 import type { VectorEntryGeometryType } from '$routes/map/data/types/vector';
 import type { AttributeView } from '$routes/map/data/types/vector/properties';
 import type { ColorsStyle } from '$routes/map/data/types/vector/style';
-import type { FeatureCollection, MultiPolygon3DFeatureCollection } from '$routes/map/types/geojson';
+import type { FeatureCollection } from '$routes/map/types/geojson';
 import type { ModelAttributes } from '$routes/map/utils/three/model-attributes';
 import type { Table } from 'apache-arrow';
+import type { Geometry } from 'geojson';
 
 interface ModelMetaData extends BaseMetaData {
 	altitude?: number;
@@ -271,6 +272,16 @@ export interface GeoArrowStyle {
 	color: string;
 	/** GeoJSON 3Dで色コードを読む属性名。未指定なら単色。 */
 	colorProperty?: string;
+	/** 面の陰影。点と線には適用しない。 */
+	shading?: MeshShadingStyle;
+	wireframe?: boolean;
+	/** 未指定時は表面のみを描画する。 */
+	faceSide?: 'double' | 'front';
+	showThroughTerrain?: boolean;
+	/** 元の標高へ加えるメートル値。 */
+	heightOffset?: number;
+	/** ポリゴンの境界線。太さはCSSピクセル。未指定なら従来の境界線を表示。 */
+	outline?: { enabled: boolean; color?: string; width?: number; };
 }
 
 /** mesh 系 model entry の入力形式。主に three.js 側で読む 3D モデル形式を表す。 */
@@ -341,7 +352,7 @@ export interface PointCloudEntry extends BaseModelEntry {
 		url?: string;
 		/** 変換済みの位置データ [x,y,z, x,y,z, ...] */
 		positions?: Float32Array;
-		/** METER_OFFSETS で描画する場合の地理座標原点 [経度, 緯度, 高さ] */
+		/** 位置データをメートル差分で保持する場合の地理座標原点 [経度, 緯度, 高さ] */
 		coordinateOrigin?: [number, number, number];
 		/** 色データ [r,g,b, r,g,b, ...] (0-255) */
 		colors?: Uint8Array;
@@ -381,17 +392,18 @@ export interface GeoArrowEntry extends BaseModelEntry {
 export interface GeoJson3DEntry extends BaseModelEntry {
 	format: {
 		type: 'geojson-3d';
-		data: FeatureCollection | MultiPolygon3DFeatureCollection;
+		data: FeatureCollection<Geometry>;
 		geometryType: VectorEntryGeometryType;
 	};
 	style: GeoArrowStyle;
 }
 
-/** deck.gl 側で扱うベクター系 3D entry。 */
-export type DeckVectorEntry = GeoArrowEntry | GeoJson3DEntry;
+/** Three.js 側で扱うベクター系 3D entry。 */
+export type Vector3DEntry = GeoArrowEntry | GeoJson3DEntry;
 
 export type AnyMeshEntry = MeshEntry<MeshStyle>;
 export type ThreeModelEntry = AnyMeshEntry | GaussianSplatEntry;
+export type ModelViewEntry = ThreeModelEntry | Vector3DEntry;
 export type ThreeModelStyle = MeshStyle | GaussianSplatStyle;
 
 export type AnyTiles3DEntry = Tiles3DEntry<Tiles3DMeshStyle> | Tiles3DEntry<PointCloudStyle>;
@@ -402,10 +414,10 @@ export type PointCloudStyleEntry = Tiles3DEntry<PointCloudStyle> | PointCloudEnt
 
 /**
  * morivis の model 系内部モデル。
- * object / runtime を主分類軸とし、three.js 系と deck.gl 系の分岐元になる。
+ * 形状と入力形式に応じたThree.js描画runtimeの分岐元になる。
  */
 export type MorivisModelEntry =
 	| ThreeModelEntry
 	| AnyTiles3DEntry
 	| PointCloudEntry
-	| DeckVectorEntry;
+	| Vector3DEntry;

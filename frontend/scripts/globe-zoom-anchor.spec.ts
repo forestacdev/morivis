@@ -20,6 +20,36 @@ const createTransform = (zoom = 3, latitude = 0, bearing = 0, pitch = 0) => {
 
 describe('グローブのズーム位置補正（MapLibre 実投影）', () => {
 	it.each([
+		[8, 1, 0, 1500],
+		[10, 1, 60, 2500],
+		[12, 0.5, 45, 1000],
+		[14, 0, 60, 1500],
+		[10, 1, 45, -200]
+	])(
+		'地形上の地点を維持する（zoom=%s・遷移率=%s・pitch=%s・標高=%s）',
+		(zoom, transition, pitch, elevation) => {
+			const transform = createTransform(zoom, 30, 20, pitch);
+			transform.setTransitionState(transition);
+			transform.setElevation(elevation);
+			const location = transform.screenPointToLocation(
+				transform.centerPoint.add({ x: 60, y: -40 })
+			);
+			const terrain = {
+				getElevationForLngLat: () => elevation,
+				getElevationForLngLatZoom: () => elevation
+			} as unknown as Parameters<typeof transform.locationToScreenPoint>[1];
+			const point = transform.locationToScreenPoint(location, terrain);
+			for (const delta of [0, 0.05, 0.2, -0.1, -0.3]) {
+				transform.setZoom(transform.zoom + delta);
+				const corrected = correctGlobeZoomAnchor(transform, { location, point, elevation });
+				expect(corrected.center).toBeDefined();
+				const actual = transform.locationToScreenPoint(location, terrain);
+				expect(Math.hypot(actual.x - point.x, actual.y - point.y)).toBeLessThan(0.01);
+			}
+		}
+	);
+
+	it.each([
 		[2, 0, 0, 0],
 		[4, 45, 30, 0],
 		[6, -45, -30, 30],
@@ -84,32 +114,45 @@ describe('グローブのズーム位置補正（MapLibre 実投影）', () => {
 		expect(corrected.zoom).toBeCloseTo(Math.log2(Math.cos(10 * Math.PI / 180)));
 	});
 
-	it('実カメラのアニメーション各フレームと再入力でも地点を固定する', () => {
-		vi.stubGlobal('matchMedia', () => ({ matches: false }));
-		const camera = new Camera({
-			transformConstrain: null,
-			requestRenderFrame: () => 1,
-			cancelRenderFrame: () => {}
-		} as unknown as CameraInitOptions);
-		camera.transform = createTransform(3, 45, 30, 20);
-		camera.cameraHelper = new VerticalPerspectiveCameraHelper();
-		const point = camera.transform.centerPoint.add({ x: 70, y: -50 });
-		const location = camera.transform.screenPointToLocation(point);
-		camera.transformCameraUpdate = (next) =>
-			correctGlobeZoomAnchor(
-				next,
-				{ location, point },
-				camera.transform.center
-			);
-		for (const delta of [0.2, 0.3, -0.2, -0.3]) {
-			camera.stop();
-			camera.easeTo({ zoom: camera.transform.zoom + delta, duration: 500 });
-			for (const progress of [0, 0.1, 0.3, 0.7, 1]) {
-				camera._onEaseFrame(progress);
-				const actual = camera.transform.locationToScreenPoint(location);
-				expect(Math.hypot(actual.x - point.x, actual.y - point.y)).toBeLessThan(0.01);
+	it.each([undefined, 2500])(
+		'実カメラの各フレームと再入力で地点を固定する（標高=%s）',
+		(elevation) => {
+			vi.stubGlobal('matchMedia', () => ({ matches: false }));
+			const camera = new Camera({
+				transformConstrain: null,
+				requestRenderFrame: () => 1,
+				cancelRenderFrame: () => {}
+			} as unknown as CameraInitOptions);
+			camera.transform = createTransform(elevation === undefined ? 3 : 10, 45, 30, 40);
+			if (elevation !== undefined) {
+				camera.transform.setElevation(elevation);
+				camera.terrain = {
+					getElevationForLngLat: () => elevation,
+					getElevationForLngLatZoom: () => elevation,
+					getMinTileElevationForLngLatZoom: () => elevation
+				} as unknown as Camera['terrain'];
 			}
+			camera.cameraHelper = new VerticalPerspectiveCameraHelper();
+			const location = camera.transform.screenPointToLocation(
+				camera.transform.centerPoint.add({ x: 70, y: -50 })
+			);
+			const point = camera.transform.locationToScreenPoint(location, camera.terrain);
+			camera.transformCameraUpdate = (next) =>
+				correctGlobeZoomAnchor(
+					next,
+					{ location, point, elevation },
+					camera.transform.center
+				);
+			for (const delta of [0.2, 0.3, -0.2, -0.3]) {
+				camera.stop();
+				camera.easeTo({ zoom: camera.transform.zoom + delta, duration: 500 });
+				for (const progress of [0, 0.1, 0.3, 0.7, 1]) {
+					camera._onEaseFrame(progress);
+					const actual = camera.transform.locationToScreenPoint(location, camera.terrain);
+					expect(Math.hypot(actual.x - point.x, actual.y - point.y)).toBeLessThan(0.01);
+				}
+			}
+			camera.stop();
 		}
-		camera.stop();
-	});
+	);
 });

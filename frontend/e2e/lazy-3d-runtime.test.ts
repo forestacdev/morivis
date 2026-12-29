@@ -26,7 +26,8 @@ const getRuntimeFiles = () => {
 		'src/routes/map/components/model_view/ModelViewCanvas.svelte',
 		'src/routes/map/components/street_view/ThreeCanvas.svelte',
 		'src/routes/map/components/layer_style_menu/ModelOptionMenu.svelte',
-		'src/routes/map/utils/deck/runtime.ts',
+		'src/routes/map/utils/vector3d/layer-manager.ts',
+		'src/routes/map/utils/pointcloud/layer-manager.ts',
 		'src/routes/map/utils/tiles3d/layer-manager.ts',
 		'src/routes/map/utils/voxel/layer-manager.ts'
 	].map(key => {
@@ -62,7 +63,7 @@ test('通常の地図操作では3D描画モジュールを取得しない', asy
 	}
 });
 
-test('初めての点群登録でdeck.glを読み込み、描画する', async ({ page }) => {
+test('初めての点群登録でThree.jsを読み込み、描画する', async ({ page }) => {
 	const errors: string[] = [];
 	page.on('pageerror', error => errors.push(error.message));
 	await page.addInitScript(() => {
@@ -71,12 +72,12 @@ test('初めての点群登録でdeck.glを読み込み、描画する', async (
 		const method = WebGL2RenderingContext.prototype.drawArraysInstanced;
 		WebGL2RenderingContext.prototype.drawArraysInstanced = new Proxy(method, {
 			apply: (target, gl: WebGL2RenderingContext, args) => {
-				// deck.glのPointCloudLayerは、点ごとの三角形をinstancingで描画する。
+				// アップロード点群は、点ごとの三角形をinstancingで描画する。
 				const program = gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram | null;
 				if (
 					program
 					&& gl.getAttachedShaders(program)?.some(shader =>
-						gl.getShaderSource(shader)?.includes('point-cloud-layer')
+						gl.getShaderSource(shader)?.includes('pointPosition')
 					)
 				) state.testPointDraws++;
 				return Reflect.apply(target, gl, args);

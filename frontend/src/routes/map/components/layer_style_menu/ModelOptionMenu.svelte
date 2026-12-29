@@ -9,7 +9,7 @@
 	import MdiMapMarkerRadiusOutlineIcon from '$lib/components/svgs/icons/mdi/MapMarkerRadiusOutlineIcon.svelte';
 	import type {
 		MorivisModelEntry,
-		DeckVectorEntry,
+		Vector3DEntry,
 		GaussianSplatEntry,
 		MeshEntry,
 		MeshStyle,
@@ -17,6 +17,7 @@
 		Tiles3DMeshStyleEntry,
 		PointCloudStyleEntry
 	} from '$routes/map/data/types/model';
+	import { isModelViewEntry } from '$routes/map/utils/three/model-view-entry';
 	import { threeJsManager } from '$routes/map/utils/three/layer-manager';
 	import { closeModelView, modelViewRequest, openModelView } from '$routes/stores';
 	import { activeLayerIdsStore } from '$routes/stores/layers';
@@ -47,14 +48,14 @@
 		return entry.style.type === '3d-tiles-mesh';
 	};
 	const isCurrentModelView = $derived(
-		isThreeModelEntry(layerEntry) &&
+		isModelViewEntry(layerEntry) &&
 			$modelViewRequest?.entryIds.length === 1 &&
 			$modelViewRequest.entryIds[0] === layerEntry.id
 	);
 	let isOpeningModelView = $state(false);
 
 	const openSingleModelView = async () => {
-		if (!isThreeModelEntry(layerEntry)) return;
+		if (!isModelViewEntry(layerEntry)) return;
 		if (isCurrentModelView) {
 			closeModelView();
 			return;
@@ -62,7 +63,7 @@
 
 		isOpeningModelView = true;
 		try {
-			await threeJsManager.loadHighestDetailLod(layerEntry.id);
+			if (isThreeModelEntry(layerEntry)) await threeJsManager.loadHighestDetailLod(layerEntry.id);
 			openModelView(layerEntry.id);
 		} finally {
 			isOpeningModelView = false;
@@ -82,15 +83,11 @@
 		<PointCloudOption bind:layerEntry={layerEntry as PointCloudStyleEntry} bind:showColorOption />
 	{/if}
 
-	{#if layerEntry.style.type === 'geoarrow'}
-		<GeoArrowOption bind:layerEntry={layerEntry as DeckVectorEntry} bind:showColorOption />
-	{/if}
-
 	{#if isTiles3DMeshEntry(layerEntry)}
 		<Tiles3DMeshOption bind:layerEntry bind:showColorOption />
 	{/if}
 
-	{#if isThreeModelEntry(layerEntry)}
+	{#if isModelViewEntry(layerEntry)}
 		<div class="px-4 py-3">
 			<button
 				class="c-btn-confirm flex w-full items-center justify-center gap-2 rounded-full p-2 text-sm disabled:cursor-wait disabled:opacity-70"
@@ -107,7 +104,7 @@
 						? 'モデルビューを閉じる'
 						: 'モデルビューで開く'}
 			</button>
-			{#if $activeLayerIdsStore.includes(layerEntry.id) && (layerEntry.style.transformOptions?.georeference ?? true)}
+			{#if isThreeModelEntry(layerEntry) && $activeLayerIdsStore.includes(layerEntry.id) && (layerEntry.style.transformOptions?.georeference ?? true)}
 				<button
 					type="button"
 					class="c-btn-sub mt-2 flex w-full items-center justify-center gap-2 rounded-full p-2 text-sm"
@@ -121,9 +118,11 @@
 				</button>
 			{/if}
 		</div>
-		{#if isThreeMeshEntry(layerEntry)}
+		{#if layerEntry.style.type === 'geoarrow'}
+			<GeoArrowOption bind:layerEntry={layerEntry as Vector3DEntry} bind:showColorOption />
+		{:else if isThreeMeshEntry(layerEntry)}
 			<MeshOption bind:layerEntry bind:showColorOption bind:showDimensionOption />
-		{:else}
+		{:else if layerEntry.style.type === 'gaussian-splat'}
 			<GaussianSplatOption
 				bind:layerEntry={layerEntry as GaussianSplatEntry}
 				bind:showColorOption

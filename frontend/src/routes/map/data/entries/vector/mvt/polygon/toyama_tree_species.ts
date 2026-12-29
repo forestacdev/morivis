@@ -1,3 +1,4 @@
+import { MAP_IMAGE_BASE_PATH } from '$routes/constants';
 import { TOYAMA_BBOX } from '$routes/map/data/entries/_meta_data/_bounds';
 import {
 	TREE_SPECIES_FIELDS,
@@ -35,7 +36,8 @@ const entry: PolygonEntry<TileMetaData> = {
 		maxZoom: 18,
 		sourceLayer: 'tree_species_toyamaken',
 		bounds: TOYAMA_BBOX,
-		xyzImageTile: { x: 14438, y: 6402, z: 14 }
+		xyzImageTile: { x: 14438, y: 6402, z: 14 },
+		mapImage: `${MAP_IMAGE_BASE_PATH}/toyama_tree_species.webp`
 	},
 	properties: {
 		fields: TREE_SPECIES_FIELDS.map((field) =>

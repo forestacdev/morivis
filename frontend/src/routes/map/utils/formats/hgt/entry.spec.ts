@@ -61,13 +61,16 @@ describe('HGTのentryへの正規化', () => {
 	});
 	it('メッシュには標本点の範囲を渡す', async () => {
 		const entry = await createHgtEntry(grid, 'test-grid', 'mesh', new AbortController().signal);
-		expect(mocks.mesh).toHaveBeenCalledWith(expect.objectContaining({
-			band: grid.bands[0],
+		expect(mocks.mesh).toHaveBeenCalledOnce();
+		const { band, width, height, bounds, nodata } = mocks.mesh.mock.calls[0][0];
+		// 標高配列は走査せず、そのままメッシュ生成へ渡されたことを確認する。
+		expect(band).toBe(grid.bands[0]);
+		expect({ width, height, bounds, nodata }).toEqual({
 			width: 1201,
 			height: 1201,
 			bounds: [0, 0, 1, 1],
 			nodata: NaN
-		}));
+		});
 		expect(entry.metaData.attribution).toBe('SRTM HGT');
 		expect(mocks.encode).not.toHaveBeenCalled();
 	});

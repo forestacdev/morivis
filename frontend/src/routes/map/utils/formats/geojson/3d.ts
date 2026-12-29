@@ -62,5 +62,5 @@ export const has3dGeometryForType = (
 ): boolean =>
 	geojson.features.some((feature) => geometryHasZForType(feature.geometry, geometryType));
 
-export const canRender3dGeoJsonWithDeck = (geometryType: VectorEntryGeometryType): boolean =>
+export const canRender3dGeoJson = (geometryType: VectorEntryGeometryType): boolean =>
 	geometryType === 'Point' || geometryType === 'LineString' || geometryType === 'Polygon';

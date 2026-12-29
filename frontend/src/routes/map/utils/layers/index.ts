@@ -504,7 +504,6 @@ export const createLayersItems = ({
 	}
 
 	const isNotOsm = baseMap !== 'osm';
-	const isNotHillshade = baseMap !== 'satellite';
 	// const isNotRelief = baseMap !== 'relief';
 
 	const referenceLineItems = _type === 'main' && isNotOsm
@@ -513,7 +512,7 @@ export const createLayersItems = ({
 	const referenceSymbolItems = _type === 'main' && isNotOsm
 		? referenceLayers.filter((layer) => layer.type === 'symbol')
 		: [];
-	const hillshadeLayerItems = showHillshade && _type === 'main' && isNotHillshade
+	const hillshadeLayerItems = showHillshade && _type === 'main'
 		? hillshadeLayers
 		: [];
 

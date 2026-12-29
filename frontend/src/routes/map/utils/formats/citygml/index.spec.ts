@@ -1,16 +1,11 @@
-import { createDeckVectorLayer } from '$routes/map/utils/deck/overlay';
+import { createVectorParts } from '$routes/map/utils/vector3d/geometry';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { cityGmlTextToGeoJson } from '.';
 import { isCityGml } from './detector';
 import { createCityGmlEntry } from './entry';
 
 // GeoArrowはこの経路で使わない。Nodeでは同パッケージの拡張子なしimportを解決できない。
-vi.mock('@geoarrow/deck.gl-layers', () => ({
-	GeoArrowPathLayer: vi.fn(),
-	GeoArrowPolygonLayer: vi.fn(),
-	GeoArrowScatterplotLayer: vi.fn()
-}));
 
 const buildings = readFileSync(
 	new URL('./__fixtures__/test-buildings.gml', import.meta.url),
@@ -120,7 +115,7 @@ describe('CityGMLから3D GeoJSONへの変換', () => {
 			false
 		);
 	});
-	it('変換結果をコピーや2D化せず既存のdeck.gl entryに渡す', () => {
+	it('変換結果をコピーや2D化せずThree.js用entryに渡す', () => {
 		const result = cityGmlTextToGeoJson(buildings);
 		const entry = createCityGmlEntry('test-layer', result);
 		expect(entry.type).toBe('model');
@@ -128,9 +123,11 @@ describe('CityGMLから3D GeoJSONへの変換', () => {
 		expect(entry.format.data).toBe(result.geojson);
 		expect(entry.format.geometryType).toBe('Polygon');
 		expect(entry.metaData.bounds).toEqual(result.bounds);
-		const layer = createDeckVectorLayer(entry);
-		expect(layer.props).toMatchObject({ filled: true, extruded: false, _full3d: true });
-		expect(layer.props.data).toBe(result.geojson);
+		const parts = createVectorParts(entry);
+		expect(parts.some(part => part.kind === 'fill' && part.geometry.index!.count > 0)).toBe(
+			true
+		);
+		for (const part of parts) part.geometry.dispose();
 	});
 
 	it('建物のEnvelopeによる座標系指定を優先する', () => {

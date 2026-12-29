@@ -1,5 +1,3 @@
-import type { GeoArrowStyle } from '$routes/map/data/types/model';
-
 type ColoredFeature = { properties: Record<string, unknown> | null; };
 type Rgba = [number, number, number, number];
 
@@ -28,33 +26,4 @@ export const hexToRgba = (color: string, alpha = 255): Rgba => {
 		parseInt(hex.slice(4, 6), 16),
 		alpha
 	];
-};
-
-export const createGeoJsonColorAccessors = (
-	style: Pick<GeoArrowStyle, 'color' | 'colorProperty'>
-) => {
-	const { color, colorProperty } = style;
-	const getColor = (alpha: number) => {
-		const fallback = hexToRgba(color, alpha);
-		if (!colorProperty) return fallback;
-		const palette = new Map<string, Rgba>();
-		return (feature: ColoredFeature): Rgba => {
-			const value = feature.properties?.[colorProperty];
-			if (!isHexColor(value)) return fallback;
-			let rgba = palette.get(value);
-			if (!rgba) {
-				rgba = hexToRgba(value, alpha);
-				palette.set(value, rgba);
-			}
-			return rgba;
-		};
-	};
-	return {
-		getFillColor: getColor(180),
-		getLineColor: getColor(220),
-		updateTriggers: {
-			getFillColor: [color, colorProperty],
-			getLineColor: [color, colorProperty]
-		}
-	};
 };

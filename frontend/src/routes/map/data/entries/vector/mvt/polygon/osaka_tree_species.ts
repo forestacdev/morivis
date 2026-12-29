@@ -1,3 +1,4 @@
+import { MAP_IMAGE_BASE_PATH } from '$routes/constants';
 import {
 	TREE_SPECIES_FIELDS,
 	TREE_SPECIES_POPUP_KEYS
@@ -32,7 +33,8 @@ const entry: PolygonEntry<TileMetaData> = {
 		maxZoom: 16,
 		sourceLayer: '樹種ポリゴン_大阪府',
 		bounds: [135.09129805, 34.27182083, 135.74660306, 35.05129278],
-		xyzImageTile: { x: 14365, y: 6520, z: 14 }
+		xyzImageTile: { x: 14365, y: 6520, z: 14 },
+		mapImage: `${MAP_IMAGE_BASE_PATH}/osaka_tree_species.webp`
 	},
 	properties: {
 		fields: TREE_SPECIES_FIELDS.filter((field) => field.key !== '樹種ID').map((field) => {

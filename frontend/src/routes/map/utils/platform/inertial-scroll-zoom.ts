@@ -1,5 +1,5 @@
-import type { LngLat, Map as MapLibreMap, MapWheelEvent, Point } from '$routes/map/utils/maplibre';
-import { correctGlobeZoomAnchor } from './globe-zoom-anchor';
+import type { Map as MapLibreMap, MapWheelEvent } from '$routes/map/utils/maplibre';
+import { correctGlobeZoomAnchor, type GlobeZoomAnchor } from './globe-zoom-anchor';
 
 export const SCROLL_ZOOM_CONFIG = {
 	// モデルビューのTrackballControlsと同じ、60fps換算で1フレームに減衰する割合。
@@ -97,7 +97,7 @@ export const configureInertialScrollZoom = (map: MapLibreMap) => {
 	let frame: number | null = null;
 	let pending: { original: WheelEvent; input: ScrollInput; } | null = null;
 	const classifyInput = createScrollInputClassifier();
-	let globeAnchor: { location: LngLat; point: Point; } | null = null;
+	let globeAnchor: GlobeZoomAnchor | null = null;
 	let zoomCorrection = 0;
 	map.setTransformCameraUpdate((next) => {
 		if (!globeAnchor || map.getProjection()?.type !== 'globe') return {};
@@ -137,19 +137,31 @@ export const configureInertialScrollZoom = (map: MapLibreMap) => {
 			(original.clientX - rect.left) * canvas.clientWidth / rect.width,
 			(original.clientY - rect.top) * canvas.clientHeight / rect.height
 		];
-		const anchor = map.unproject(point);
 		const isGlobe = map.getProjection()?.type === 'globe';
+		// 連続入力中は地形の再取得誤差を蓄積させず、同じ地点と標高を固定する。
+		const previousAnchor = isGlobe && globeAnchor
+				&& globeAnchor.point.x === point[0] && globeAnchor.point.y === point[1]
+				&& (globeAnchor.elevation !== undefined) === Boolean(map.getTerrain())
+			? globeAnchor
+			: null;
+		const anchor = previousAnchor?.location ?? map.unproject(point);
 		if (isGlobe) {
 			// 前の requestedCameraState を終了し、補正済みの実カメラから再開する。
 			map.stop();
 			targetZoom = next;
 			zoomCorrection = 0;
-			const projected = map.project(anchor);
+			const projected = previousAnchor?.point ?? map.project(anchor);
 			const onSurface = Number.isFinite(anchor.lng) && Number.isFinite(anchor.lat)
 				&& Math.hypot(projected.x - point[0], projected.y - point[1]) < 1;
 			projected.x = point[0];
 			projected.y = point[1];
-			globeAnchor = onSurface ? { location: anchor, point: projected } : null;
+			globeAnchor = previousAnchor ?? (onSurface
+				? {
+					location: anchor,
+					point: projected,
+					elevation: map.queryTerrainElevation(anchor) ?? undefined
+				}
+				: null);
 		} else {
 			globeAnchor = null;
 		}

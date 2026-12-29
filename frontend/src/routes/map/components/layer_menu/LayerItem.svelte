@@ -139,7 +139,7 @@
 			return;
 		}
 
-		mapStore.setDeckModelVisibility(layerEntry.id, visible);
+		mapStore.setModelVisibility(layerEntry.id, visible);
 	};
 
 	const selectedLayer = () => {

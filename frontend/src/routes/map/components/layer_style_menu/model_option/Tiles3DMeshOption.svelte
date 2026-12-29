@@ -52,7 +52,7 @@
 
 	$effect(() => {
 		$state.snapshot(layerEntry.style);
-		mapStore.setDeckTiles3DMeshStyle(layerEntry);
+		mapStore.setTiles3DMeshStyle(layerEntry);
 	});
 </script>
 

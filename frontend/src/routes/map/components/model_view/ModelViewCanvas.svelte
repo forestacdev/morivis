@@ -4,7 +4,9 @@
 	import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockControls.js';
 	import { TrackballControls } from 'three/examples/jsm/controls/TrackballControls.js';
 
-	import type { ThreeModelEntry } from '$routes/map/data/types/model';
+	import { openVectorModelView } from '$routes/map/utils/vector3d/model-view';
+	import { isVector3DEntry } from '$routes/map/utils/three/model-view-entry';
+	import type { ModelViewEntry } from '$routes/map/data/types/model';
 	import {
 		threeJsManager,
 		type PickedModelFeature,
@@ -13,7 +15,7 @@
 	import { closeModelView, type ModelViewCamera } from '$routes/stores';
 
 	interface Props {
-		entries: ThreeModelEntry[];
+		entries: ModelViewEntry[];
 		initialCamera?: ModelViewCamera;
 		includeHighlights?: boolean;
 		fpsMode?: boolean;
@@ -35,6 +37,10 @@
 		onFpsModeChange,
 		onFpsStartChange
 	}: Props = $props();
+	let vectorContainer = $state<HTMLDivElement>();
+	let vectorView: ReturnType<typeof openVectorModelView> | null = null;
+	const requestViewRepaint = () =>
+		vectorView ? vectorView.requestModelViewRepaint() : threeJsManager.requestModelViewRepaint();
 	let interactionTarget = $state<HTMLButtonElement>();
 	let isLoading = $state(true);
 	let errorMessage = $state<string | null>(null);
@@ -63,7 +69,7 @@
 		if (event.button === 0) pointerDownPosition = { x: event.clientX, y: event.clientY };
 	};
 	const onModelClick = async (event: MouseEvent) => {
-		if (fpsMode) return;
+		if (fpsMode || vectorView) return;
 		const pointerDown = pointerDownPosition;
 		pointerDownPosition = null;
 		if (
@@ -78,22 +84,34 @@
 		});
 		if (picked) {
 			onModelPicked?.(picked);
-			threeJsManager.requestModelViewRepaint();
+			requestViewRepaint();
 			return;
 		}
 
 		threeJsManager.clearModelHighlight();
 		onModelMiss?.();
-		threeJsManager.requestModelViewRepaint();
+		requestViewRepaint();
 	};
 	onMount(() => {
 		if (!interactionTarget) return;
 		const target = interactionTarget;
-		const session: ModelViewSession | null = threeJsManager.openModelView(
-			entries.map((entry) => entry.id),
-			initialCamera,
-			includeHighlights
-		);
+		let session: ModelViewSession | null;
+		try {
+			if (entries.length === 1 && isVector3DEntry(entries[0]) && vectorContainer) {
+				vectorView = openVectorModelView(entries[0], vectorContainer);
+				session = vectorView.session;
+			} else {
+				session = threeJsManager.openModelView(
+					entries.map((entry) => entry.id),
+					initialCamera,
+					includeHighlights
+				);
+			}
+		} catch (error) {
+			errorMessage = error instanceof Error ? error.message : 'モデルビューを開けませんでした。';
+			isLoading = false;
+			return;
+		}
 		if (!session) {
 			errorMessage = 'モデルを地図に読み込んだ後に、もう一度開いてください。';
 			isLoading = false;
@@ -143,7 +161,7 @@
 			requestRender();
 		};
 		const requestRender = () => {
-			threeJsManager.requestModelViewRepaint();
+			requestViewRepaint();
 			if (animationFrame !== 0) return;
 			animationFrame = requestAnimationFrame(renderFrame);
 		};
@@ -277,8 +295,19 @@
 			setFpsMode = () => {};
 			handleFpsKeyDown = () => false;
 			handleFpsKeyUp = () => {};
-			threeJsManager.closeModelView();
+			if (vectorView) {
+				vectorView.closeModelView();
+				vectorView = null;
+			} else threeJsManager.closeModelView();
 		};
+	});
+
+	$effect(() => {
+		const entry = entries[0];
+		if (entry && isVector3DEntry(entry)) {
+			$state.snapshot(entry.style);
+			vectorView?.update(entry);
+		}
 	});
 
 	$effect(() => {
@@ -292,6 +321,7 @@
 	class="pointer-events-none fixed inset-0 z-0 overflow-hidden text-white"
 	aria-label="3Dモデルビュー"
 >
+	<div bind:this={vectorContainer} class="pointer-events-none absolute inset-0"></div>
 	<button
 		type="button"
 		bind:this={interactionTarget}

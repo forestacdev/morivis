@@ -73,8 +73,7 @@
 			label: '陰影',
 			icon: 'material-symbols:contrast',
 			value: $showHillshadeLayer,
-			setValue: showHillshadeLayer.set,
-			disabled: $selectedBaseMap === 'satellite'
+			setValue: showHillshadeLayer.set
 		},
 		// {
 		// 	label: '3D地形',

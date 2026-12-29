@@ -12,6 +12,7 @@
 	import Switch from '$routes/map/components/atoms/Switch.svelte';
 	import ColorOption from '$routes/map/components/layer_style_menu/ColorOption.svelte';
 	import ColorScaleDem from '$routes/map/components/layer_style_menu/extension_menu/ColorScaleDem.svelte';
+	import MeshShadingControls from './MeshShadingControls.svelte';
 	import PmxMorphControls from '$routes/map/components/layer_style_menu/model_option/PmxMorphControls.svelte';
 	import DimensionSelector from '$routes/map/components/layer_style_menu/raster_option/DimensionSelector.svelte';
 	import {
@@ -451,48 +452,7 @@
 			</div>
 		{/if}
 	{/if}
-	<Switch label="陰影" bind:value={layerEntry.style.shading!.enabled} />
-	{#if layerEntry.style.shading!.enabled}
-		<div transition:slide class="mb-4 flex w-full flex-col gap-2">
-			<RangeSlider
-				label="陰影強度"
-				bind:value={layerEntry.style.shading!.shadeStrength}
-				min={0}
-				max={1.5}
-				step={0.05}
-				icon="mdi:weather-sunny-alert"
-			/>
-
-			<RangeSlider
-				label="環境光"
-				bind:value={layerEntry.style.shading!.ambientStrength}
-				min={0}
-				max={1}
-				step={0.05}
-				icon="mdi:lightbulb-on-outline"
-			/>
-
-			<RangeSlider
-				label="光源の方位角 (°)"
-				bind:value={layerEntry.style.shading!.azimuthDeg}
-				min={0}
-				max={360}
-				step={1}
-				isInt
-				icon="mdi:compass-outline"
-			/>
-
-			<RangeSlider
-				label="光源の仰角 (°)"
-				bind:value={layerEntry.style.shading!.elevationDeg}
-				min={0}
-				max={90}
-				step={1}
-				isInt
-				icon="mdi:weather-sunset-up"
-			/>
-		</div>
-	{/if}
+	<MeshShadingControls bind:shading={layerEntry.style.shading} />
 </Accordion>
 
 {#if !$showModelView}

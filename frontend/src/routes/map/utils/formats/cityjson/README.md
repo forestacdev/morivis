@@ -1,6 +1,6 @@
 # CityJSON
 
-CityJSON 1.0 / 1.1 / 2.0の面・立体形状を、標高付きMultiPolygonの`geojson-3d` entryへ変換する。deck.glの既存3D GeoJSON描画を使う。
+CityJSON 1.0 / 1.1 / 2.0の面・立体形状を、標高付きMultiPolygonの`geojson-3d` entryへ変換する。Three.jsの3Dベクター描画を使う。
 
 - MultiSurface、CompositeSurface、Solid、MultiSolid、CompositeSolidとGeometryInstanceに対応。
 - 各CityObjectの最高LODを選択。同一LODの複数geometry、内周、立体の内側のshellを保持する。

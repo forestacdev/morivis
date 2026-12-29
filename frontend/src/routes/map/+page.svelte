@@ -83,7 +83,13 @@
 		resolveMorivisLayerEntry
 	} from '$routes/map/data/entries';
 	import type { MorivisLayerEntry } from '$routes/map/data/types';
-	import type { MeshEntry, MeshStyle, ThreeModelEntry } from '$routes/map/data/types/model';
+	import { isModelViewEntry } from '$routes/map/utils/three/model-view-entry';
+	import type {
+		MeshEntry,
+		MeshStyle,
+		ThreeModelEntry,
+		ModelViewEntry
+	} from '$routes/map/data/types/model';
 	import type { GeoJsonMetaData, PointEntry, TileMetaData } from '$routes/map/data/types/vector';
 	import { filterByPopupKeys } from '$routes/map/data/types/vector/properties';
 	import {
@@ -181,7 +187,7 @@
 		if (!request) return [];
 		return request.entryIds
 			.map((entryId) => layerEntries.find((candidate) => candidate.id === entryId))
-			.filter((entry): entry is ThreeModelEntry => Boolean(entry && isThreeModelEntry(entry)));
+			.filter((entry): entry is ModelViewEntry => Boolean(entry && isModelViewEntry(entry)));
 	});
 	let showDataEntry = $state<MorivisLayerEntry | null>(null); // プレビューで選択中のデータ
 	let previewGroup = $state.raw<MorivisLayerEntry[]>([]);

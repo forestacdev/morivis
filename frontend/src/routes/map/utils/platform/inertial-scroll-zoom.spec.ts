@@ -35,6 +35,8 @@ const createMap = () => {
 		getCanvas: () => canvas,
 		getZoom: () => 10,
 		getProjection: vi.fn(() => ({ type: 'mercator' })),
+		getTerrain: vi.fn((): object | null => null),
+		queryTerrainElevation: vi.fn((): number | null => null),
 		setTransformCameraUpdate: vi.fn(),
 		project: vi.fn(() => ({ x: 20, y: 30 })),
 		getMinZoom: () => 0,
@@ -48,12 +50,12 @@ const createMap = () => {
 		off: (name: string) => handlers.delete(name)
 	};
 	const dispose = configureInertialScrollZoom(map as unknown as MapLibreMap);
-	const sendWheel = (deltaY: number, ctrlKey = false) => {
+	const sendWheel = (deltaY: number, ctrlKey = false, clientX = 20) => {
 		const originalEvent = {
 			...wheel,
 			deltaY,
 			ctrlKey,
-			clientX: 20,
+			clientX,
 			clientY: 30,
 			preventDefault: vi.fn()
 		};
@@ -199,6 +201,51 @@ describe('慣性付きスクロールズーム', () => {
 		expect(map.setTransformCameraUpdate.mock.calls[0][0]).toBeTypeOf('function');
 		dispose();
 		expect(map.setTransformCameraUpdate).toHaveBeenLastCalledWith(null);
+	});
+
+	it('地形上の基準点は連続入力中に取り直さず、終了やカーソル移動で更新する', () => {
+		const { map, sendWheel, renderFrame, emit } = createMap();
+		map.getProjection.mockReturnValue({ type: 'globe' });
+		map.getTerrain.mockReturnValue({ source: 'test-terrain' });
+		map.queryTerrainElevation.mockReturnValue(1500);
+		map.stop.mockImplementation(() => emit('moveend'));
+		sendWheel(-120);
+		renderFrame();
+		map.queryTerrainElevation.mockReturnValue(1800);
+		sendWheel(-120);
+		renderFrame();
+		expect(map.unproject).toHaveBeenCalledTimes(1);
+		expect(map.queryTerrainElevation).toHaveBeenCalledTimes(1);
+		const correct = map.setTransformCameraUpdate.mock.calls[0][0];
+		const transform = {
+			center: { lng: 1, lat: 1 },
+			zoom: 10,
+			isGlobeRendering: false,
+			isPointOnMapSurface: () => true,
+			setLocationAtPoint: vi.fn(),
+			locationToScreenPoint: vi.fn(() => ({ x: 20, y: 30 }))
+		};
+		correct(transform);
+		expect(transform.setLocationAtPoint).toHaveBeenLastCalledWith(
+			{ lng: 1, lat: 1 },
+			{ x: 20, y: 30 },
+			1500
+		);
+		emit('moveend');
+		sendWheel(-120);
+		renderFrame();
+		expect(map.queryTerrainElevation).toHaveBeenCalledTimes(2);
+		correct(transform);
+		expect(transform.setLocationAtPoint).toHaveBeenLastCalledWith(
+			{ lng: 1, lat: 1 },
+			{ x: 20, y: 30 },
+			1800
+		);
+		map.project.mockReturnValue({ x: 40, y: 30 });
+		sendWheel(-120, false, 40);
+		renderFrame();
+		expect(map.unproject).toHaveBeenLastCalledWith([40, 30]);
+		expect(map.queryTerrainElevation).toHaveBeenCalledTimes(3);
 	});
 
 	it('アニメーションが即時完了した場合はズームの残量を持ち越さない', () => {

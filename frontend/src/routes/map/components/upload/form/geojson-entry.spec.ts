@@ -74,15 +74,15 @@ describe('canRenderGeoJsonAs3d', () => {
 });
 
 describe('resolveGeoJsonRenderMode', () => {
-	it('3D描画できないデータに deck を指定しても geojson に落とす', () => {
-		expect(resolveGeoJsonRenderMode(createFlatLineString(), 'LineString', 'deck')).toBe(
+	it('3D描画できないデータに three を指定しても geojson に落とす', () => {
+		expect(resolveGeoJsonRenderMode(createFlatLineString(), 'LineString', 'three')).toBe(
 			'geojson'
 		);
 	});
 
-	it('3D描画できるデータで deck を指定すれば deck を返す', () => {
-		expect(resolveGeoJsonRenderMode(createLineStringWithZ(), 'LineString', 'deck')).toBe(
-			'deck'
+	it('3D描画できるデータで three を指定すれば three を返す', () => {
+		expect(resolveGeoJsonRenderMode(createLineStringWithZ(), 'LineString', 'three')).toBe(
+			'three'
 		);
 	});
 
@@ -107,28 +107,28 @@ describe('createGeoJsonEntryWithMode', () => {
 		expect(entry?.type).toBe('vector');
 	});
 
-	it('renderMode が deck で Z座標があれば model entry を返す', async () => {
+	it('renderMode が three で Z座標があれば model entry を返す', async () => {
 		const entry = await createGeoJsonEntryWithMode({
 			geojson: createLineStringWithZ(),
 			geometryType: 'LineString',
 			name: 'kml',
 			bbox: [0, 0, 1, 1],
 			attribution: 'KML',
-			renderMode: 'deck'
+			renderMode: 'three'
 		});
 
 		expect(entry?.type).toBe('model');
 		expect(entry?.metaData.attribution).toBe('KML');
 	});
 
-	it('renderMode が deck でも Z座標がなければ vector entry を返す', async () => {
+	it('renderMode が three でも Z座標がなければ vector entry を返す', async () => {
 		const entry = await createGeoJsonEntryWithMode({
 			geojson: createFlatLineString(),
 			geometryType: 'LineString',
 			name: 'kml',
 			bbox: [0, 0, 1, 1],
 			attribution: 'KML',
-			renderMode: 'deck'
+			renderMode: 'three'
 		});
 
 		expect(entry?.type).toBe('vector');

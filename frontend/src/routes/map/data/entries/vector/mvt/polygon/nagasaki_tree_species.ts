@@ -1,3 +1,4 @@
+import { MAP_IMAGE_BASE_PATH } from '$routes/constants';
 import { NAGASAKI_BBOX } from '$routes/map/data/entries/_meta_data/_bounds';
 import {
 	TREE_SPECIES_FIELDS,
@@ -36,7 +37,8 @@ const entry: PolygonEntry<TileMetaData> = {
 		maxZoom: 16,
 		sourceLayer: '樹種ポリゴン_長崎県',
 		bounds: NAGASAKI_BBOX,
-		xyzImageTile: { x: 28182, y: 13162, z: 15 }
+		xyzImageTile: { x: 28182, y: 13162, z: 15 },
+		mapImage: `${MAP_IMAGE_BASE_PATH}/nagasaki_tree_species.webp`
 	},
 	properties: {
 		fields: [

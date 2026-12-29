@@ -2,7 +2,7 @@
 
 `CityGmlForm.svelte` からファイルを読み込み、WorkerでCityGMLを標高付きGeoJSONに変換する。
 読み込み方式は3Dモデルまたは2Dを選べる。どちらも変換完了後にそのまま登録する。
-3Dは `createCityGmlEntry()` → `GeoJson3DEntry` → 既存のdeck.gl `GeoJsonLayer` に渡す。
+3Dは `createCityGmlEntry()` → `GeoJson3DEntry` → Three.jsの`Vector3DLayerManager` に渡す。
 描画側は `extruded: false` / `_full3d: true` を使い、壁面や屋根の各頂点のZを保持する。
 
 2Dは `createCityGml2DEntry()` で高さを除き、`createGeoJsonEntry()` に渡す。
@@ -38,6 +38,5 @@ XMLはファイル単位でDOMへ展開するため、巨大な単一ファイ�
 - [PLATEAU GIS Converter transformer](https://github.com/Project-PLATEAU/PLATEAU-GIS-Converter/tree/main/nusamai/src/transformer): 座標変換、LOD選択、属性整形の分離。
 - [GeoJSON sink](https://github.com/Project-PLATEAU/PLATEAU-GIS-Converter/blob/main/nusamai/src/sink/geojson/mod.rs): Solid / SurfaceをMultiPolygonへ展開する構成。
 - [PLATEAUの座標・高さ](https://www.mlit.go.jp/plateau/learning/tpc03-4/)
-- [deck.glの3Dポリゴン](https://deck.gl/docs/api-reference/layers/solid-polygon-layer#_full3d-boolean-optional)
 
 Rust実装の移植ではなく、上記の構成を参考にしたブラウザ用の変換処理。

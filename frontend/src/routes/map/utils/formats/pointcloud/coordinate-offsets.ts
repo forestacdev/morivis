@@ -5,7 +5,7 @@ export interface PointCloudMeterOffsets {
 	coordinateOrigin: [number, number, number];
 }
 
-/** 投影座標の点群を、Deck の地理座標原点からのメートル差分へ変換する。 */
+/** 投影座標の点群を、地理座標原点からのメートル差分へ変換する。 */
 export const createPointCloudMeterOffsets = (
 	positions: PointCloudSourcePositions,
 	projectedOrigin: [number, number],

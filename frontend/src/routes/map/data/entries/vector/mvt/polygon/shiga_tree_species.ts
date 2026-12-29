@@ -1,3 +1,4 @@
+import { MAP_IMAGE_BASE_PATH } from '$routes/constants';
 import {
 	TREE_SPECIES_FIELDS,
 	TREE_SPECIES_POPUP_KEYS,
@@ -52,7 +53,8 @@ const entry: PolygonEntry<TileMetaData> = {
 		maxZoom: 16,
 		sourceLayer: 'treespecies_25_2023',
 		bounds: [135.76373248, 34.79057083, 136.45503834, 35.70373731],
-		xyzImageTile: { x: 14397, y: 6479, z: 14 }
+		xyzImageTile: { x: 14397, y: 6479, z: 14 },
+		mapImage: `${MAP_IMAGE_BASE_PATH}/shiga_tree_species.webp`
 	},
 	properties: {
 		fields: [
