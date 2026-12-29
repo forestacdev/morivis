@@ -29,6 +29,8 @@ import type {
 	StyleSetterOptions,
 	StyleSpecification
 } from '$routes/map/utils/maplibre';
+import { POINT_CLOUD_LAYER_ID } from '$routes/map/utils/pointcloud/constants';
+import type { PointCloudLayerManager } from '$routes/map/utils/pointcloud/layer-manager';
 import { createLazyMapLayer } from '$routes/map/utils/runtime/lazy-map-layer';
 import { createLazyResource } from '$routes/map/utils/runtime/lazy-resource';
 import { getModelOverlayBeforeId } from '$routes/map/utils/three/model-overlay-order';
@@ -465,6 +467,18 @@ const createMapStore = () => {
 				? 'deck-reference-layer'
 				: getModelOverlayBeforeId(map.getStyle().layers)
 	});
+	const pointCloudRuntime = createLazyMapLayer<PointCloudEntry, PointCloudLayerManager>({
+		id: POINT_CLOUD_LAYER_ID,
+		getMap: () => map && isMapValid(map) ? map : null,
+		load: async () =>
+			new (await import('$routes/map/utils/pointcloud/layer-manager'))
+				.PointCloudLayerManager(),
+		update: (manager, entries) => manager.setEntries(entries),
+		beforeId: map =>
+			map.getLayer('deck-reference-layer')
+				? 'deck-reference-layer'
+				: getModelOverlayBeforeId(map.getStyle().layers)
+	});
 	const voxelRuntime = createLazyMapLayer<VoxelSpec, GeoZarrVoxelLayerManager>({
 		id: GEOZARR_VOXEL_LAYER_ID,
 		getMap: () => map && isMapValid(map) ? map : null,
@@ -616,6 +630,7 @@ const createMapStore = () => {
 
 			ensureHighlightAnimationImages(map);
 			ensureTiles3DLayer();
+			ensurePointCloudLayer();
 			ensureVoxelLayer();
 			isStyleLoadEvent.set(map);
 		});
@@ -914,6 +929,7 @@ const createMapStore = () => {
 			transformStyle: preserveDrawStyle
 		});
 		ensureTiles3DLayer();
+		ensurePointCloudLayer();
 		ensureVoxelLayer();
 		// custom layerはstyleの差分更新でも残るため、ガイド追加・削除後の順序を合わせる。
 		if (map.getLayer('3d-model-layer')) {
@@ -936,9 +952,7 @@ const createMapStore = () => {
 				deckOverlay.finalize();
 				deckOverlay = null;
 			}
-			currentDeckPointCloudEntries.clear();
 			currentDeckVectorEntries.clear();
-			deckRuntime.get()?.clearPointCloudDataCache();
 			return;
 		}
 
@@ -998,10 +1012,11 @@ const createMapStore = () => {
 	// 現在のエントリIDを追跡
 	let currentThreeModelIds: Set<string> = new Set();
 	let currentTiles3dEntries = new Map<string, AnyTiles3DEntry>();
-	let currentDeckPointCloudEntries = new Map<string, PointCloudEntry>();
+	let currentPointCloudEntries = new Map<string, PointCloudEntry>();
 	let currentDeckVectorEntries = new Map<string, DeckVectorEntry>();
 
 	const ensureTiles3DLayer = tiles3dRuntime.ensure;
+	const ensurePointCloudLayer = pointCloudRuntime.ensure;
 	const ensureVoxelLayer = voxelRuntime.ensure;
 
 	const setTiles3DStyleEntries = async (entries: AnyTiles3DEntry[]) => {
@@ -1014,36 +1029,35 @@ const createMapStore = () => {
 	};
 	const refreshTiles3D = () => setTiles3DStyleEntries(Array.from(currentTiles3dEntries.values()));
 
-	const syncDeckOverlay = async (
-		pointCloudEntries: PointCloudEntry[] = [],
-		deckVectorEntries: DeckVectorEntry[] = []
-	) => {
-		currentDeckPointCloudEntries = new Map(pointCloudEntries.map((entry) => [entry.id, entry]));
+	const setPointCloudStyleEntries = async (entries: PointCloudEntry[]) => {
+		currentPointCloudEntries = new Map(entries.map(entry => [entry.id, entry]));
+		try {
+			await pointCloudRuntime.set(entries);
+		} catch (error) {
+			reportRuntimeError(error);
+		}
+	};
+	const refreshPointClouds = () =>
+		setPointCloudStyleEntries(Array.from(currentPointCloudEntries.values()));
+
+	const syncDeckOverlay = async (deckVectorEntries: DeckVectorEntry[] = []) => {
 		currentDeckVectorEntries = new Map(deckVectorEntries.map((entry) => [entry.id, entry]));
 		const updateId = ++deckUpdateId;
 		const targetMap = map;
-		if (!pointCloudEntries.length && !deckVectorEntries.length) {
+		if (!deckVectorEntries.length) {
 			await setDeckOverlay([]);
 			return;
 		}
 		const { createDeckOverlay } = await deckRuntime.load();
 		if (updateId !== deckUpdateId || map !== targetMap) return;
-		const layers = await createDeckOverlay(
-			pointCloudEntries,
-			deckVectorEntries
-		);
+		const layers = await createDeckOverlay(deckVectorEntries);
 		if (updateId !== deckUpdateId || map !== targetMap) return;
 		await setDeckOverlay(layers);
 	};
 
 	const refreshCurrentDeckOverlay = async () => {
-		await syncDeckOverlay(
-			Array.from(currentDeckPointCloudEntries.values()),
-			Array.from(currentDeckVectorEntries.values())
-		);
-		if (map && isMapValid(map)) {
-			map.triggerRepaint();
-		}
+		await syncDeckOverlay(Array.from(currentDeckVectorEntries.values()));
+		if (map && isMapValid(map)) map.triggerRepaint();
 	};
 
 	const applyTemporalModelMeshTimeStep = async (
@@ -1223,11 +1237,10 @@ const createMapStore = () => {
 	};
 
 	const setDeckModelStyleEntries = async (
-		pointCloudEntries: PointCloudEntry[] = [],
 		deckVectorEntries: DeckVectorEntry[] = []
 	) => {
 		try {
-			await syncDeckOverlay(pointCloudEntries, deckVectorEntries);
+			await syncDeckOverlay(deckVectorEntries);
 		} catch (error) {
 			reportRuntimeError(error);
 		}
@@ -1241,10 +1254,10 @@ const createMapStore = () => {
 			return;
 		}
 
-		const pointCloudEntry = currentDeckPointCloudEntries.get(entryId);
+		const pointCloudEntry = currentPointCloudEntries.get(entryId);
 		if (pointCloudEntry) {
 			pointCloudEntry.style.visible = visible;
-			await refreshCurrentDeckOverlay();
+			await refreshPointClouds();
 			return;
 		}
 
@@ -1262,10 +1275,10 @@ const createMapStore = () => {
 			return;
 		}
 
-		const pointCloudEntry = currentDeckPointCloudEntries.get(entryId);
+		const pointCloudEntry = currentPointCloudEntries.get(entryId);
 		if (pointCloudEntry) {
 			pointCloudEntry.style.opacity = opacity;
-			await refreshCurrentDeckOverlay();
+			await refreshPointClouds();
 			return;
 		}
 
@@ -1283,10 +1296,10 @@ const createMapStore = () => {
 			return;
 		}
 
-		const pointCloudEntry = currentDeckPointCloudEntries.get(entryId);
+		const pointCloudEntry = currentPointCloudEntries.get(entryId);
 		if (!pointCloudEntry) return;
 		pointCloudEntry.style.pointSize = pointSize;
-		await refreshCurrentDeckOverlay();
+		await refreshPointClouds();
 	};
 
 	const setDeckTiles3DMeshStyle = async (entry: Tiles3DMeshStyleEntry) => {
@@ -1824,10 +1837,10 @@ const createMapStore = () => {
 		releaseThreeLayer();
 		currentTiles3dEntries.clear();
 		tiles3dRuntime.clear();
+		pointCloudRuntime.clear();
 		voxelSpecs = [];
 		voxelRuntime.clear();
-		deckRuntime.get()?.clearPointCloudDataCache();
-		currentDeckPointCloudEntries.clear();
+		currentPointCloudEntries.clear();
 		currentDeckVectorEntries.clear();
 
 		lockOnMarker?.remove();
@@ -1971,6 +1984,7 @@ const createMapStore = () => {
 		loadIfcPartColorAttributes,
 		exportModelAsGlb,
 		setTiles3DStyleEntries,
+		setPointCloudStyleEntries,
 		setDeckModelStyleEntries,
 		setDeckModelVisibility,
 		setDeckModelOpacity,

@@ -709,7 +709,9 @@
 
 		await mapStore.setTiles3DStyleEntries(tiles3dEntries);
 		if (!isCurrent()) return;
-		await mapStore.setDeckModelStyleEntries(pointCloudEntries, deckVectorEntries);
+		await mapStore.setPointCloudStyleEntries(pointCloudEntries);
+		if (!isCurrent()) return;
+		await mapStore.setDeckModelStyleEntries(deckVectorEntries);
 		// style更新中に新しい更新が始まった場合、古い3Dレイヤーを反映しない。
 		if (updateId !== styleUpdateId) return;
 

@@ -1,5 +1,6 @@
 import type { AnyTiles3DEntry, ThreeModelEntry } from '$routes/map/data/types/model';
 import type { Map as MapLibreMap } from '$routes/map/utils/maplibre';
+import { createTestPointCloud } from '$routes/map/utils/pointcloud/__fixtures__/test-point-cloud';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
@@ -43,6 +44,7 @@ const mocks = vi.hoisted(() => {
 		clearPointCloud: vi.fn(),
 		fetch: vi.fn(),
 		tiles: { setEntries: vi.fn(), dispose: vi.fn() },
+		points: { setEntries: vi.fn(), dispose: vi.fn() },
 		voxel: { setSpecs: vi.fn(), dispose: vi.fn() }
 	};
 });
@@ -175,6 +177,13 @@ vi.mock('$routes/map/utils/voxel/layer-manager', () => ({
 		createLayer = () => ({ id: 'geozarr-voxel-layer', type: 'custom' });
 	}
 }));
+vi.mock('$routes/map/utils/pointcloud/layer-manager', () => ({
+	PointCloudLayerManager: class {
+		setEntries = mocks.points.setEntries;
+		dispose = mocks.points.dispose;
+		createLayer = () => ({ id: 'uploaded-point-cloud-layer', type: 'custom' });
+	}
+}));
 vi.mock('$routes/map/utils/deck/runtime', async () => {
 	await mocks.loadDeck();
 	return {
@@ -205,6 +214,9 @@ vi.mock('$routes/map/utils/maplibre', () => ({
 			hasImage = () => false;
 			addImage = vi.fn();
 			addLayer = vi.fn();
+			moveLayer = vi.fn();
+			removeLayer = vi.fn();
+			triggerRepaint = vi.fn();
 			addControl = vi.fn();
 			removeControl = vi.fn((control: { finalize: () => void; }) => control.finalize());
 			getTerrain = () => ({});
@@ -243,6 +255,35 @@ afterEach(() => {
 });
 
 describe('地図ストアの破棄と再初期化', () => {
+	it('アップロード点群はdeck.glを読み込まず、Three.jsへ表示設定を渡す', async () => {
+		const map = await init();
+		const entry = createTestPointCloud();
+		await store.setPointCloudStyleEntries([entry]);
+		await store.setDeckModelStyleEntries([]);
+		expect(mocks.loadDeck).not.toHaveBeenCalled();
+		expect(map.addLayer).toHaveBeenCalledWith({
+			id: 'uploaded-point-cloud-layer',
+			type: 'custom'
+		}, undefined);
+		await store.setDeckModelVisibility(entry.id, false);
+		await store.setDeckModelOpacity(entry.id, 0.3);
+		await store.setDeckPointCloudPointSize(entry.id, 4);
+		expect(mocks.points.setEntries).toHaveBeenLastCalledWith([
+			expect.objectContaining({
+				style: expect.objectContaining({ visible: false, opacity: 0.3, pointSize: 4 })
+			})
+		]);
+		vi.mocked(map.addLayer).mockClear();
+		map.handlers.get('style.load')?.({});
+		expect(map.addLayer).toHaveBeenCalledWith({
+			id: 'uploaded-point-cloud-layer',
+			type: 'custom'
+		}, undefined);
+		await store.setPointCloudStyleEntries([]);
+		expect(mocks.points.setEntries).toHaveBeenLastCalledWith([]);
+		expect(mocks.points.dispose).toHaveBeenCalledOnce();
+	});
+
 	it('2D地図の破棄では未使用の3D runtimeを読み込まない', async () => {
 		await init();
 		store.remove();
@@ -284,6 +325,7 @@ describe('地図ストアの破棄と再初期化', () => {
 		mocks.threeLoaded = true;
 		await store.setDeckOverlay([false]);
 		await store.setTiles3DStyleEntries([{ id: 'test-tiles' } as AnyTiles3DEntry]);
+		await store.setPointCloudStyleEntries([createTestPointCloud()]);
 		store.remove();
 		store.remove();
 		expect(map.remove).toHaveBeenCalledTimes(1);
@@ -293,6 +335,8 @@ describe('地図ストアの破棄と再初期化', () => {
 		expect(mocks.deck.finalize).toHaveBeenCalledTimes(1);
 		expect(mocks.tiles.dispose).toHaveBeenCalledTimes(1);
 		expect(mocks.tiles.setEntries).toHaveBeenLastCalledWith([]);
+		expect(mocks.points.dispose).toHaveBeenCalledTimes(1);
+		expect(mocks.points.setEntries).toHaveBeenLastCalledWith([]);
 		for (const name of Object.keys(mocks.protocols)) {
 			expect(mocks.removeProtocol).toHaveBeenCalledWith(name);
 		}

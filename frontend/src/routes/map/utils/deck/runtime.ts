@@ -1,2 +1,2 @@
 export { MapboxOverlay } from '@deck.gl/mapbox';
-export { clearPointCloudDataCache, createDeckOverlay } from './overlay';
+export { createDeckOverlay } from './overlay';

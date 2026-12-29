@@ -1,5 +1,4 @@
-import { COORDINATE_SYSTEM } from '@deck.gl/core';
-import { GeoJsonLayer, PointCloudLayer } from '@deck.gl/layers';
+import { GeoJsonLayer } from '@deck.gl/layers';
 import {
 	GeoArrowPathLayer,
 	GeoArrowPolygonLayer,
@@ -7,92 +6,7 @@ import {
 } from '@geoarrow/deck.gl-layers';
 import { createGeoJsonColorAccessors, hexToRgba } from './geojson-color';
 
-import type {
-	DeckVectorEntry,
-	GeoArrowEntry,
-	GeoJson3DEntry,
-	PointCloudEntry
-} from '$routes/map/data/types/model';
-
-type PointCloudDatum = {
-	position: [number, number, number];
-	color: [number, number, number, number];
-};
-
-const pointCloudDataCache = new Map<string, PointCloudDatum[]>();
-
-const getPointCloudData = (dataEntry: PointCloudEntry) => {
-	const { positions, colors, pointCount } = dataEntry.format;
-	if (!positions || pointCount === 0) return null;
-
-	const cached = pointCloudDataCache.get(dataEntry.id);
-	if (cached) return cached;
-
-	const colorChannels = colors ? Math.round(colors.length / pointCount) : 0;
-
-	const data = new Array<PointCloudDatum>(pointCount);
-	for (let i = 0; i < pointCount; i++) {
-		const posIdx = i * 3;
-		data[i] = {
-			position: [positions[posIdx], positions[posIdx + 1], positions[posIdx + 2]] as [
-				number,
-				number,
-				number
-			],
-			color: colors
-				? colorChannels === 4
-					? ([colors[i * 4], colors[i * 4 + 1], colors[i * 4 + 2], colors[i * 4 + 3]] as [
-						number,
-						number,
-						number,
-						number
-					])
-					: ([colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2], 255] as [
-						number,
-						number,
-						number,
-						number
-					])
-				: ([255, 255, 255, 255] as [number, number, number, number])
-		};
-	}
-
-	pointCloudDataCache.set(dataEntry.id, data);
-	return data;
-};
-
-export const clearPointCloudDataCache = (entryId?: string) => {
-	if (entryId) {
-		pointCloudDataCache.delete(entryId);
-		return;
-	}
-	pointCloudDataCache.clear();
-};
-
-export const createPointCloudLayer = (dataEntry: PointCloudEntry) => {
-	const data = getPointCloudData(dataEntry);
-	if (!data) return null;
-	const coordinateOrigin = dataEntry.format.coordinateOrigin;
-
-	return new PointCloudLayer({
-		id: `point-cloud-layer-${dataEntry.id}`,
-		data,
-		getPosition: (d: { position: [number, number, number]; }) => d.position,
-		getColor: (d: { color: [number, number, number, number]; }) => d.color,
-		getNormal: [0, 0, 1],
-		opacity: dataEntry.style.opacity,
-		visible: dataEntry.style.visible ?? true,
-		pointSize: dataEntry.style.pointSize ?? 1,
-		parameters: { depthTest: false },
-		beforeId: 'deck-reference-layer',
-		...(coordinateOrigin
-			? {
-				coordinateSystem: COORDINATE_SYSTEM.METER_OFFSETS,
-				coordinateOrigin
-			}
-			: {})
-	});
-};
+import type { DeckVectorEntry, GeoArrowEntry, GeoJson3DEntry } from '$routes/map/data/types/model';
 
 const isGeoArrowEntry = (dataEntry: DeckVectorEntry): dataEntry is GeoArrowEntry =>
 	dataEntry.format.type === 'geoarrow';
@@ -168,14 +82,5 @@ export const createDeckVectorLayer = (dataEntry: DeckVectorEntry) => {
 	return createGeoJson3DLayer(dataEntry);
 };
 
-export const createDeckOverlay = async (
-	pointCloudEntries: PointCloudEntry[] = [],
-	deckVectorEntries: DeckVectorEntry[] = []
-) => {
-	const pointCloudLayers = pointCloudEntries
-		.map((entry) => createPointCloudLayer(entry))
-		.filter((layer) => layer !== null);
-	const deckVectorLayers = deckVectorEntries.map((entry) => createDeckVectorLayer(entry));
-
-	return [...pointCloudLayers, ...deckVectorLayers];
-};
+export const createDeckOverlay = async (deckVectorEntries: DeckVectorEntry[] = []) =>
+	deckVectorEntries.map(entry => createDeckVectorLayer(entry));
