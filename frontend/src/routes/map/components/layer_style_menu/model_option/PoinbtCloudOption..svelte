@@ -12,7 +12,7 @@
 
 	$effect(() => {
 		$state.snapshot(layerEntry.style.pointSize);
-		mapStore.setDeckPointCloudPointSize(layerEntry.id, layerEntry.style.pointSize);
+		mapStore.setPointCloudPointSize(layerEntry.id, layerEntry.style.pointSize);
 	});
 </script>
 

@@ -10,7 +10,7 @@ const ZOOM = 12;
 const TILE_COUNT = 2 ** ZOOM;
 const EXTENT = 8192;
 const MAX_LATITUDE = 85.0511287798066;
-// 既存のMETER_OFFSETS入力と同じ距離換算（deck.gl / math.gl）。
+// 既存のMETER_OFFSETS入力と同じ距離換算。
 const OFFSET_EARTH_CIRCUMFERENCE = 40.03e6;
 const mercatorY = (latitude: number) =>
 	(1 - Math.log(Math.tan(Math.PI / 4 + latitude * Math.PI / 360)) / Math.PI) / 2;

@@ -24,7 +24,7 @@
 
 	const renderModeOptions = [
 		{ key: 'geojson', name: '2Dで読み込む' },
-		{ key: 'deck', name: '3Dで読み込む' }
+		{ key: 'three', name: '3Dで読み込む' }
 	] as const;
 </script>
 

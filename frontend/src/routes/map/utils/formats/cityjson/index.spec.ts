@@ -1,17 +1,12 @@
-import { createDeckVectorLayer } from '$routes/map/utils/deck/overlay';
 import { getProjContext } from '$routes/map/utils/proj/dict';
+import { createVectorParts } from '$routes/map/utils/vector3d/geometry';
 import { readFileSync } from 'node:fs';
 import proj4 from 'proj4';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { cityJsonTextToGeoJson, resolveCityJsonCrs } from '.';
 import { isCityJsonFile } from './detector';
 import { createCityJsonEntry } from './entry';
 
-vi.mock('@geoarrow/deck.gl-layers', () => ({
-	GeoArrowPathLayer: vi.fn(),
-	GeoArrowPolygonLayer: vi.fn(),
-	GeoArrowScatterplotLayer: vi.fn()
-}));
 const text = readFileSync(new URL('./__fixtures__/test-city.city.json', import.meta.url), 'utf8');
 type TestDocument = {
 	type: string;
@@ -220,14 +215,17 @@ describe('CityJSONの都市モデル', () => {
 		await expect(cityJsonTextToGeoJson('{')).rejects.toThrow('JSONとして');
 		await expect(cityJsonTextToGeoJson('{"type":"CityJSONFeature"}')).rejects.toThrow('type');
 	});
-	it('entryから既存の垂直面対応deck.glレイヤーに接続する', async () => {
+	it('entryから垂直面対応のThree.js geometryに接続する', async () => {
 		const result = await cityJsonTextToGeoJson(text);
 		const entry = createCityJsonEntry('test-layer', result);
 		expect(entry.format.type).toBe('geojson-3d');
 		expect(entry.metaData.bounds).toEqual(result.bounds);
 		expect(entry.format.data).toBe(result.geojson);
-		const layer = createDeckVectorLayer(entry);
-		expect(layer.props).toMatchObject({ filled: true, extruded: false, _full3d: true });
+		const parts = createVectorParts(entry);
+		expect(parts.some(part => part.kind === 'fill' && part.geometry.index!.count > 0)).toBe(
+			true
+		);
+		for (const part of parts) part.geometry.dispose();
 	});
 	it('汎用JSONのルートだけを判定し、BOMを受け付ける', async () => {
 		expect(await isCityJsonFile(new File(['\uFEFF' + text], 'test.json'))).toBe(true);

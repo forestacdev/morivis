@@ -48,14 +48,14 @@
 	};
 
 	const RENDER_MODE_OPTIONS = [
-		{ key: 'deck', name: 'deck.gl' },
+		{ key: 'three', name: '3D表示' },
 		{ key: 'geojson', name: 'GeoJSON' }
 	] as const;
 
 	let geoArrowTable = $state<Table | null>(null);
 	let geometryTypeOptions = $state<{ key: string; name: string }[]>([]);
 	let selectedGeometryType = $state<VectorEntryGeometryType | ''>('');
-	let selectedRenderMode = $state<'deck' | 'geojson'>('deck');
+	let selectedRenderMode = $state<'three' | 'geojson'>('three');
 
 	const geoArrowFile = $derived.by(() => {
 		if (!dropFile) return null;
@@ -113,7 +113,7 @@
 		const bounds = getGeoArrowBounds(geoArrowTable, geometryType);
 		let entry: MorivisLayerEntry | undefined;
 
-		if (selectedRenderMode === 'deck') {
+		if (selectedRenderMode === 'three') {
 			entry = createGeoArrowEntry(entryName, geoArrowTable, geometryType, bounds ?? undefined);
 		} else {
 			const geojson = geoArrowTableToGeoJson(geoArrowTable, geometryType);

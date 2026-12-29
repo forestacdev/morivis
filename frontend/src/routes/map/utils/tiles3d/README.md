@@ -2,7 +2,7 @@
 
 `Map.svelte` → `mapStore.setTiles3DStyleEntries` → `Tiles3DLayerManager` → MapLibre の custom layer。
 `3d-tiles-renderer/three` の `TilesRenderer` が、メッシュと点群のタイル取得・LOD・キャッシュを管理する。
-通常の点群とベクターは引き続き deck.gl で描画する。
+アップロード点群と3DベクターもThree.jsで描画する。
 
 - entry に描画実体やキャッシュを持たせない。表示・色・透過度・照明・高さ・点サイズを runtime に同期する。
 - ECEF をタイルセット中心の ENU に変換し、MapLibre とカメラ行列を同期する。高さ補正は元の座標に加算し、再設定で累積しない。

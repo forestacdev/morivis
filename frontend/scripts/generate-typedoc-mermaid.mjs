@@ -137,7 +137,7 @@ const buildLayerEntryEdges = (indexes) => {
 		)
 	);
 	pushEdges(edges, 'MorivisModelEntry', getUnionChildren('MorivisModelEntry', indexes));
-	pushEdges(edges, 'DeckVectorEntry', getUnionChildren('DeckVectorEntry', indexes));
+	pushEdges(edges, 'Vector3DEntry', getUnionChildren('Vector3DEntry', indexes));
 
 	return edges;
 };
@@ -213,7 +213,7 @@ const buildRasterDetailEdges = (indexes) => {
 const buildModelDetailEdges = (indexes) => {
 	const edges = [];
 	const modelChildren = getUnionChildren('MorivisModelEntry', indexes);
-	const deckVectorChildren = getUnionChildren('DeckVectorEntry', indexes);
+	const vector3DChildren = getUnionChildren('Vector3DEntry', indexes);
 	const meshFormatLabels = {
 		gltf: 'glTF',
 		obj: 'OBJ',
@@ -231,16 +231,16 @@ const buildModelDetailEdges = (indexes) => {
 	);
 
 	pushEdges(edges, 'MorivisModelEntry', modelChildren);
-	pushEdges(edges, 'DeckVectorEntry', deckVectorChildren);
+	pushEdges(edges, 'Vector3DEntry', vector3DChildren);
 	pushEdges(edges, 'MeshEntry', meshFormats);
 	pushEdges(edges, 'Tiles3DEntry', ['3D Tiles']);
 	pushEdges(edges, 'PointCloudEntry', ['Point Cloud']);
 	pushEdges(edges, 'GeoArrowEntry', ['GeoArrow']);
 	pushEdges(edges, 'GeoJson3DEntry', ['GeoJSON 3D']);
 	pushEdges(edges, 'MeshEntry', ['three.js']);
-	pushEdges(edges, 'Tiles3DEntry', ['deck.gl']);
-	pushEdges(edges, 'PointCloudEntry', ['deck.gl']);
-	pushEdges(edges, 'DeckVectorEntry', ['deck.gl']);
+	pushEdges(edges, 'Tiles3DEntry', ['three.js']);
+	pushEdges(edges, 'PointCloudEntry', ['three.js']);
+	pushEdges(edges, 'Vector3DEntry', ['three.js']);
 
 	return edges;
 };
@@ -307,7 +307,7 @@ const main = async () => {
 		fileBaseName: 'morivis-model-entry-detail',
 		title: 'Morivis Model Entry Detail',
 		description:
-			'TypeDoc JSON の型階層に、model の主要分類と mesh format / deck vector 分岐、および three.js / deck.gl への描画先を補って整理した詳細図です。',
+			'TypeDoc JSON の型階層に、model の主要分類と mesh format / 3D vector 分岐、および Three.js への描画先を補って整理した詳細図です。',
 		edges: buildModelDetailEdges(indexes)
 	});
 };

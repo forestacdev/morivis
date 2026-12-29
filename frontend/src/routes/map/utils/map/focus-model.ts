@@ -57,7 +57,7 @@ export const getModelFocusView = (
 
 const toMercatorCoordinate = (point: Vector3) => new MercatorCoordinate(point.x, point.y, point.z);
 
-/** 3D範囲がないモデルやdeck.gl系のentryは、既存の地理範囲によるフォーカスへ戻す。 */
+/** 3D範囲がないモデルやベクター系のentryは、既存の地理範囲によるフォーカスへ戻す。 */
 export const getModelFocusCamera = (entry: MorivisLayerEntry, map: Map): CameraOptions | null => {
 	if (
 		entry.type !== 'model' || !('transform' in entry.style)

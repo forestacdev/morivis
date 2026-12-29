@@ -25,7 +25,7 @@
 		AnyTiles3DEntry,
 		MeshEntry,
 		MeshStyle,
-		DeckVectorEntry,
+		Vector3DEntry,
 		PointCloudEntry,
 		ThreeModelEntry
 	} from '$routes/map/data/types/model';
@@ -691,27 +691,27 @@
 			) as PointCloudEntry[])
 		);
 
-		const deckVectorEntries = isIsolatedPreview
+		const vector3DEntries = isIsolatedPreview
 			? []
 			: (entries.filter(
 					(entry) =>
 						entry.type === 'model' &&
 						(entry.format.type === 'geoarrow' || entry.format.type === 'geojson-3d')
-				) as DeckVectorEntry[]);
+				) as Vector3DEntry[]);
 
-		deckVectorEntries.push(
+		vector3DEntries.push(
 			...(effectivePreviewEntries.filter(
 				(entry) =>
 					entry.type === 'model' &&
 					(entry.format.type === 'geoarrow' || entry.format.type === 'geojson-3d')
-			) as DeckVectorEntry[])
+			) as Vector3DEntry[])
 		);
 
 		await mapStore.setTiles3DStyleEntries(tiles3dEntries);
 		if (!isCurrent()) return;
 		await mapStore.setPointCloudStyleEntries(pointCloudEntries);
 		if (!isCurrent()) return;
-		await mapStore.setDeckModelStyleEntries(deckVectorEntries);
+		await mapStore.setVector3DStyleEntries(vector3DEntries);
 		// style更新中に新しい更新が始まった場合、古い3Dレイヤーを反映しない。
 		if (updateId !== styleUpdateId) return;
 

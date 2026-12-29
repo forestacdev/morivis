@@ -32,10 +32,11 @@ import type {
 import { POINT_CLOUD_LAYER_ID } from '$routes/map/utils/pointcloud/constants';
 import type { PointCloudLayerManager } from '$routes/map/utils/pointcloud/layer-manager';
 import { createLazyMapLayer } from '$routes/map/utils/runtime/lazy-map-layer';
-import { createLazyResource } from '$routes/map/utils/runtime/lazy-resource';
 import { getModelOverlayBeforeId } from '$routes/map/utils/three/model-overlay-order';
 import { TILES_3D_LAYER_ID } from '$routes/map/utils/tiles3d/constants';
 import type { Tiles3DLayerManager } from '$routes/map/utils/tiles3d/layer-manager';
+import { VECTOR_3D_LAYER_ID } from '$routes/map/utils/vector3d/constants';
+import type { Vector3DLayerManager } from '$routes/map/utils/vector3d/layer-manager';
 import { GEOZARR_VOXEL_LAYER_ID } from '$routes/map/utils/voxel/constants';
 import type { GeoZarrVoxelLayerManager } from '$routes/map/utils/voxel/layer-manager';
 import type { VoxelSpec } from '$routes/map/utils/voxel/spec';
@@ -85,12 +86,12 @@ import {
 } from '$routes/map/data/entries/_meta_data/_bounds';
 import {
 	type AnyTiles3DEntry,
-	type DeckVectorEntry,
 	type MeshEntry,
 	type MeshStyle,
 	type PointCloudEntry,
 	type ThreeModelEntry,
-	type Tiles3DMeshStyleEntry
+	type Tiles3DMeshStyleEntry,
+	type Vector3DEntry
 } from '$routes/map/data/types/model';
 import { mbtilesProtocol } from '$routes/map/protocol/mbtiles';
 import {
@@ -138,11 +139,8 @@ import {
 	loadThreeJsManager,
 	syncThreeGroupVisibility
 } from '$routes/map/utils/three/lazy-manager';
-import type { LayersList } from '@deck.gl/core';
-import type { MapboxOverlay } from '@deck.gl/mapbox';
 import type { Feature, FeatureCollection, GeoJsonProperties, Geometry } from 'geojson';
 
-const deckRuntime = createLazyResource(() => import('$routes/map/utils/deck/runtime'));
 const reportRuntimeError = (error: unknown) => {
 	console.error('3D runtime load failed:', error);
 	showNotification(
@@ -453,8 +451,6 @@ export interface MapState {
 const createMapStore = () => {
 	let lockOnMarker: Marker | null = null;
 	let map: maplibregl.Map | null = null;
-	let deckOverlay: MapboxOverlay | null = null;
-	let isDeckOverlayAdded = false;
 	let mapCleanups: (() => void)[] = [];
 	const tiles3dRuntime = createLazyMapLayer<AnyTiles3DEntry, Tiles3DLayerManager>({
 		id: TILES_3D_LAYER_ID,
@@ -463,8 +459,8 @@ const createMapStore = () => {
 			new (await import('$routes/map/utils/tiles3d/layer-manager')).Tiles3DLayerManager(),
 		update: (manager, entries) => manager.setEntries(entries),
 		beforeId: map =>
-			map.getLayer('deck-reference-layer')
-				? 'deck-reference-layer'
+			map.getLayer('model-reference-layer')
+				? 'model-reference-layer'
 				: getModelOverlayBeforeId(map.getStyle().layers)
 	});
 	const pointCloudRuntime = createLazyMapLayer<PointCloudEntry, PointCloudLayerManager>({
@@ -475,8 +471,19 @@ const createMapStore = () => {
 				.PointCloudLayerManager(),
 		update: (manager, entries) => manager.setEntries(entries),
 		beforeId: map =>
-			map.getLayer('deck-reference-layer')
-				? 'deck-reference-layer'
+			map.getLayer('model-reference-layer')
+				? 'model-reference-layer'
+				: getModelOverlayBeforeId(map.getStyle().layers)
+	});
+	const vectorRuntime = createLazyMapLayer<Vector3DEntry, Vector3DLayerManager>({
+		id: VECTOR_3D_LAYER_ID,
+		getMap: () => map && isMapValid(map) ? map : null,
+		load: async () =>
+			new (await import('$routes/map/utils/vector3d/layer-manager')).Vector3DLayerManager(),
+		update: (manager, entries) => manager.setEntries(entries),
+		beforeId: map =>
+			map.getLayer('model-reference-layer')
+				? 'model-reference-layer'
 				: getModelOverlayBeforeId(map.getStyle().layers)
 	});
 	const voxelRuntime = createLazyMapLayer<VoxelSpec, GeoZarrVoxelLayerManager>({
@@ -487,7 +494,6 @@ const createMapStore = () => {
 		update: (manager, specs) => manager.setSpecs(specs),
 		beforeId: map => getModelOverlayBeforeId(map.getStyle().layers)
 	});
-	let deckUpdateId = 0;
 	const threeUpdateIds = { main: 0, preview: 0 };
 	let voxelSpecs: VoxelSpec[] = [];
 
@@ -521,27 +527,6 @@ const createMapStore = () => {
 	const onLoadEvent = writable<MapLibreEvent | null>(null);
 	const onTerrainEvent = writable<MapLibreEvent | null>(null);
 
-	const ensureDeckMapCompatibility = (_map: maplibregl.Map) => {
-		const deckCompatibleMap = _map as maplibregl.Map & {
-			transform?: unknown;
-			painter?: {
-				transform?: unknown;
-			};
-		};
-
-		if (deckCompatibleMap.transform || !deckCompatibleMap.painter?.transform) return;
-
-		try {
-			Object.defineProperty(deckCompatibleMap, 'transform', {
-				configurable: true,
-				enumerable: false,
-				get: () => deckCompatibleMap.painter?.transform
-			});
-		} catch {
-			deckCompatibleMap.transform = deckCompatibleMap.painter.transform;
-		}
-	};
-
 	const init = async (mapContainer: HTMLElement) => {
 		if (map) remove();
 		const mapPosition = getMapParams();
@@ -551,8 +536,6 @@ const createMapStore = () => {
 		void warmupGeneratedPoiIconWorker().catch((error) => {
 			console.error('Failed to warm up generated POI icon worker:', error);
 		});
-		deckOverlay = null;
-		isDeckOverlayAdded = false;
 
 		map = new maplibregl.Map(createMapOptions(mapContainer, mapPosition));
 		const initializedMap = map;
@@ -567,7 +550,6 @@ const createMapStore = () => {
 		}
 
 		if (!map) return;
-		ensureDeckMapCompatibility(map);
 
 		map.setMissingStyleImageResolver(async (id) => {
 			if (map !== initializedMap || !isMapValid(initializedMap)) return;
@@ -631,6 +613,7 @@ const createMapStore = () => {
 			ensureHighlightAnimationImages(map);
 			ensureTiles3DLayer();
 			ensurePointCloudLayer();
+			ensureVector3DLayer();
 			ensureVoxelLayer();
 			isStyleLoadEvent.set(map);
 		});
@@ -756,7 +739,6 @@ const createMapStore = () => {
 		});
 
 		map.on('resize', (e) => {
-			syncDeckOverlaySize();
 			resizeEvent.set(e);
 		});
 		map.on('data', () => {
@@ -883,42 +865,6 @@ const createMapStore = () => {
 		); // マップが削除されていないかチェック
 	};
 
-	const getDeckOverlaySize = () => {
-		if (!map) {
-			return {
-				width: 1,
-				height: 1
-			};
-		}
-		const canvas = map.getCanvas();
-		const container = map.getContainer();
-		return {
-			width: Math.max(1, canvas.clientWidth || container.clientWidth || canvas.width || 1),
-			height: Math.max(1, canvas.clientHeight || container.clientHeight || canvas.height || 1)
-		};
-	};
-
-	const setDeckOverlaySizedProps = (
-		overlay: MapboxOverlay,
-		props: {
-			width: number;
-			height: number;
-			layers?: LayersList;
-		}
-	) => {
-		(
-			overlay as unknown as {
-				setProps: (props: { width: number; height: number; layers?: LayersList; }) => void;
-			}
-		).setProps(props);
-	};
-
-	const syncDeckOverlaySize = () => {
-		if (!deckOverlay) return;
-		setDeckOverlaySizedProps(deckOverlay, getDeckOverlaySize());
-	};
-
-	// Method for setting map style
 	const setStyle = (style: StyleSpecification, nextVoxelSpecs: VoxelSpec[] = []) => {
 		if (!map || !isMapValid(map)) return;
 		setStyleEvent.set(style);
@@ -930,59 +876,12 @@ const createMapStore = () => {
 		});
 		ensureTiles3DLayer();
 		ensurePointCloudLayer();
+		ensureVector3DLayer();
 		ensureVoxelLayer();
 		// custom layerはstyleの差分更新でも残るため、ガイド追加・削除後の順序を合わせる。
 		if (map.getLayer('3d-model-layer')) {
 			map.moveLayer('3d-model-layer', getModelOverlayBeforeId(map.getStyle().layers));
 		}
-	};
-
-	// deck.gl レイヤーを設定
-	const setDeckOverlay = async (layers: LayersList) => {
-		const updateId = ++deckUpdateId;
-		const targetMap = map;
-		if (!map || !isMapValid(map)) return;
-
-		if (layers.length === 0) {
-			if (deckOverlay) {
-				if (isDeckOverlayAdded) {
-					map.removeControl(deckOverlay as maplibregl.IControl);
-					isDeckOverlayAdded = false;
-				}
-				deckOverlay.finalize();
-				deckOverlay = null;
-			}
-			currentDeckVectorEntries.clear();
-			return;
-		}
-
-		const { MapboxOverlay } = await deckRuntime.load();
-		if (updateId !== deckUpdateId || map !== targetMap) return;
-		if (!deckOverlay) {
-			const { width, height } = getDeckOverlaySize();
-			deckOverlay = new MapboxOverlay(
-				{
-					id: 'deckgl-overlay',
-					interleaved: true,
-					layers: [],
-					width,
-					height
-				} as unknown as ConstructorParameters<typeof MapboxOverlay>[0]
-			);
-		}
-
-		if (!isDeckOverlayAdded) {
-			map.addControl(deckOverlay as maplibregl.IControl);
-			isDeckOverlayAdded = true;
-			syncDeckOverlaySize();
-		}
-
-		const { width, height } = getDeckOverlaySize();
-		setDeckOverlaySizedProps(deckOverlay, {
-			layers,
-			width,
-			height
-		});
 	};
 
 	// Three.js レイヤーを必要時に追加
@@ -1013,10 +912,11 @@ const createMapStore = () => {
 	let currentThreeModelIds: Set<string> = new Set();
 	let currentTiles3dEntries = new Map<string, AnyTiles3DEntry>();
 	let currentPointCloudEntries = new Map<string, PointCloudEntry>();
-	let currentDeckVectorEntries = new Map<string, DeckVectorEntry>();
+	let currentVector3DEntries = new Map<string, Vector3DEntry>();
 
 	const ensureTiles3DLayer = tiles3dRuntime.ensure;
 	const ensurePointCloudLayer = pointCloudRuntime.ensure;
+	const ensureVector3DLayer = vectorRuntime.ensure;
 	const ensureVoxelLayer = voxelRuntime.ensure;
 
 	const setTiles3DStyleEntries = async (entries: AnyTiles3DEntry[]) => {
@@ -1040,25 +940,16 @@ const createMapStore = () => {
 	const refreshPointClouds = () =>
 		setPointCloudStyleEntries(Array.from(currentPointCloudEntries.values()));
 
-	const syncDeckOverlay = async (deckVectorEntries: DeckVectorEntry[] = []) => {
-		currentDeckVectorEntries = new Map(deckVectorEntries.map((entry) => [entry.id, entry]));
-		const updateId = ++deckUpdateId;
-		const targetMap = map;
-		if (!deckVectorEntries.length) {
-			await setDeckOverlay([]);
-			return;
+	const setVector3DStyleEntries = async (entries: Vector3DEntry[]) => {
+		currentVector3DEntries = new Map(entries.map(entry => [entry.id, entry]));
+		try {
+			await vectorRuntime.set(entries);
+		} catch (error) {
+			reportRuntimeError(error);
 		}
-		const { createDeckOverlay } = await deckRuntime.load();
-		if (updateId !== deckUpdateId || map !== targetMap) return;
-		const layers = await createDeckOverlay(deckVectorEntries);
-		if (updateId !== deckUpdateId || map !== targetMap) return;
-		await setDeckOverlay(layers);
 	};
-
-	const refreshCurrentDeckOverlay = async () => {
-		await syncDeckOverlay(Array.from(currentDeckVectorEntries.values()));
-		if (map && isMapValid(map)) map.triggerRepaint();
-	};
+	const refreshVector3D = () =>
+		setVector3DStyleEntries(Array.from(currentVector3DEntries.values()));
 
 	const applyTemporalModelMeshTimeStep = async (
 		entry: MeshEntry<MeshStyle>,
@@ -1236,17 +1127,7 @@ const createMapStore = () => {
 		downloadArrayBufferAsGlb(glb, buildGlbExportFilename(entry.metaData.name));
 	};
 
-	const setDeckModelStyleEntries = async (
-		deckVectorEntries: DeckVectorEntry[] = []
-	) => {
-		try {
-			await syncDeckOverlay(deckVectorEntries);
-		} catch (error) {
-			reportRuntimeError(error);
-		}
-	};
-
-	const setDeckModelVisibility = async (entryId: string, visible: boolean) => {
+	const setModelVisibility = async (entryId: string, visible: boolean) => {
 		const tilesEntry = currentTiles3dEntries.get(entryId);
 		if (tilesEntry) {
 			tilesEntry.style.visible = visible;
@@ -1261,13 +1142,13 @@ const createMapStore = () => {
 			return;
 		}
 
-		const deckVectorEntry = currentDeckVectorEntries.get(entryId);
-		if (!deckVectorEntry) return;
-		deckVectorEntry.style.visible = visible;
-		await refreshCurrentDeckOverlay();
+		const vector3DEntry = currentVector3DEntries.get(entryId);
+		if (!vector3DEntry) return;
+		vector3DEntry.style.visible = visible;
+		await refreshVector3D();
 	};
 
-	const setDeckModelOpacity = async (entryId: string, opacity: Opacity) => {
+	const setModelOpacity = async (entryId: string, opacity: Opacity) => {
 		const tilesEntry = currentTiles3dEntries.get(entryId);
 		if (tilesEntry) {
 			tilesEntry.style.opacity = opacity;
@@ -1282,13 +1163,13 @@ const createMapStore = () => {
 			return;
 		}
 
-		const deckVectorEntry = currentDeckVectorEntries.get(entryId);
-		if (!deckVectorEntry) return;
-		deckVectorEntry.style.opacity = opacity;
-		await refreshCurrentDeckOverlay();
+		const vector3DEntry = currentVector3DEntries.get(entryId);
+		if (!vector3DEntry) return;
+		vector3DEntry.style.opacity = opacity;
+		await refreshVector3D();
 	};
 
-	const setDeckPointCloudPointSize = async (entryId: string, pointSize: number) => {
+	const setPointCloudPointSize = async (entryId: string, pointSize: number) => {
 		const tilesEntry = currentTiles3dEntries.get(entryId);
 		if (tilesEntry && tilesEntry.style.type === 'point-cloud') {
 			tilesEntry.style.pointSize = pointSize;
@@ -1302,17 +1183,23 @@ const createMapStore = () => {
 		await refreshPointClouds();
 	};
 
-	const setDeckTiles3DMeshStyle = async (entry: Tiles3DMeshStyleEntry) => {
+	const setTiles3DMeshStyle = async (entry: Tiles3DMeshStyleEntry) => {
 		currentTiles3dEntries.set(entry.id, entry);
 		refreshTiles3D();
 	};
 
-	const setDeckVectorColor = async (entryId: string, color: string, colorProperty?: string) => {
-		const deckVectorEntry = currentDeckVectorEntries.get(entryId);
-		if (!deckVectorEntry) return;
-		deckVectorEntry.style.color = color;
-		deckVectorEntry.style.colorProperty = colorProperty;
-		await refreshCurrentDeckOverlay();
+	const setVector3DColor = async (entryId: string, color: string, colorProperty?: string) => {
+		const vector3DEntry = currentVector3DEntries.get(entryId);
+		if (!vector3DEntry) return;
+		vector3DEntry.style.color = color;
+		vector3DEntry.style.colorProperty = colorProperty;
+		await refreshVector3D();
+	};
+
+	const setVector3DStyle = async (entry: Vector3DEntry) => {
+		if (!currentVector3DEntries.has(entry.id)) return;
+		currentVector3DEntries.set(entry.id, entry);
+		await refreshVector3D();
 	};
 
 	const setFilter = (layerId: string, filter: FilterSpecification | null) => {
@@ -1816,7 +1703,6 @@ const createMapStore = () => {
 	const remove = () => {
 		if (!map) return;
 		setMapMovingClass(false);
-		deckUpdateId++;
 		threeUpdateIds.main++;
 		threeUpdateIds.preview++;
 		mapCleanups.forEach((cleanup) => cleanup());
@@ -1825,23 +1711,15 @@ const createMapStore = () => {
 			clearTimeout(terrainReloadTimer);
 			terrainReloadTimer = null;
 		}
-		if (deckOverlay) {
-			if (isDeckOverlayAdded && isMapValid(map)) {
-				map.removeControl(deckOverlay as maplibregl.IControl);
-			} else {
-				deckOverlay.finalize();
-			}
-			deckOverlay = null;
-		}
-		isDeckOverlayAdded = false;
 		releaseThreeLayer();
 		currentTiles3dEntries.clear();
 		tiles3dRuntime.clear();
 		pointCloudRuntime.clear();
+		vectorRuntime.clear();
 		voxelSpecs = [];
 		voxelRuntime.clear();
 		currentPointCloudEntries.clear();
-		currentDeckVectorEntries.clear();
+		currentVector3DEntries.clear();
 
 		lockOnMarker?.remove();
 		if (isMapValid(map)) map.remove();
@@ -1975,7 +1853,6 @@ const createMapStore = () => {
 		setTiles,
 		setImage,
 		setStyle,
-		setDeckOverlay,
 		// Three.js 関連
 		ensureThreeLayer,
 		setThreeLayer,
@@ -1985,12 +1862,13 @@ const createMapStore = () => {
 		exportModelAsGlb,
 		setTiles3DStyleEntries,
 		setPointCloudStyleEntries,
-		setDeckModelStyleEntries,
-		setDeckModelVisibility,
-		setDeckModelOpacity,
-		setDeckPointCloudPointSize,
-		setDeckTiles3DMeshStyle,
-		setDeckVectorColor,
+		setVector3DStyleEntries,
+		setModelVisibility,
+		setModelOpacity,
+		setPointCloudPointSize,
+		setTiles3DMeshStyle,
+		setVector3DColor,
+		setVector3DStyle,
 		setModelAnimationState,
 		setPmxMorphState,
 		setHighlightLayers,

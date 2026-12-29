@@ -375,7 +375,7 @@ export const createMapStyle = (input: MapStyleInput, resources: PreparedMapStyle
 			...entryBoundsStyle.layers,
 			...createDrawLayers(drawGeojsonData),
 			{
-				id: 'deck-reference-layer',
+				id: 'model-reference-layer',
 				type: 'background' as const,
 				paint: {
 					'background-opacity': 0

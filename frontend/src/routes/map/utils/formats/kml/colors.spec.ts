@@ -1,5 +1,6 @@
 import { createGeoJsonEntryWithMode } from '$routes/map/components/upload/form/geojson-entry';
-import { createGeoJsonColorAccessors } from '$routes/map/utils/deck/geojson-color';
+import type { Vector3DEntry } from '$routes/map/data/types/model';
+import { getVectorPartColor } from '$routes/map/utils/vector3d/material';
 import { describe, expect, it, vi } from 'vitest';
 import { parseKmlString } from './parse';
 import { getKmlColorOptions, parseKmlStyles } from './styles';
@@ -13,7 +14,7 @@ const line = (style = '') =>
 const lineStyle = (color: string) =>
 	`<Style><LineStyle><color>${color}</color></LineStyle></Style>`;
 
-const createEntry = async (renderMode: 'geojson' | 'deck') => {
+const createEntry = async (renderMode: 'geojson' | 'three') => {
 	const { geojson } = await parseKmlString(
 		document(line(lineStyle('ffffffff')) + line(lineStyle('ff0000ff')))
 	);
@@ -44,13 +45,16 @@ describe('KMLの色情報の自動反映', () => {
 		});
 	});
 	it('3Dの初期色と属性色へ渡し、各地物を元のRGBで描画する', async () => {
-		const { entry, geojson } = await createEntry('deck');
+		const { entry, geojson } = await createEntry('three');
 		if (entry?.type !== 'model' || entry.style.type !== 'geoarrow') {
-			throw new Error('test deck vector required');
+			throw new Error('test 3D vector required');
 		}
 		expect(entry.style).toMatchObject({ color: '#ffffff', colorProperty: '_kml_line_color' });
-		const { getLineColor } = createGeoJsonColorAccessors(entry.style);
-		if (typeof getLineColor !== 'function') throw new Error('test color accessor required');
+		const getLineColor = (feature: typeof geojson.features[number]) =>
+			getVectorPartColor(entry as Vector3DEntry, {
+				kind: 'line',
+				properties: feature.properties
+			});
 		expect(getLineColor(geojson.features[0]).slice(0, 3)).toEqual([255, 255, 255]);
 		expect(getLineColor(geojson.features[1]).slice(0, 3)).toEqual([255, 0, 0]);
 	});

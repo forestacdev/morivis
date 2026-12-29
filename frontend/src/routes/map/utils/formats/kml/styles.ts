@@ -1,6 +1,6 @@
 import type { ColorMatchExpression } from '$routes/map/data/types/vector/style';
 import type { FeatureCollection } from '$routes/map/types/geojson';
-import { isHexColor } from '$routes/map/utils/deck/geojson-color';
+import { isHexColor } from '$routes/map/utils/vector3d/color';
 import { XMLParser } from 'fast-xml-parser';
 
 export type KmlStyleMaps = {

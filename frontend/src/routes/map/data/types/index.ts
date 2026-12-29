@@ -134,7 +134,7 @@ export type AnyVectorEntry = MorivisVectorEntry<GeoJsonMetaData | TileMetaData>;
 /**
  * morivis が UI・ストア・描画変換で共通に扱う内部レイヤーモデル。
  *
- * これは外部カタログ形式でも、MapLibre / deck.gl / three.js の
+ * これは外部カタログ形式でも、MapLibre / Three.js の
  * 生設定オブジェクトでもない。入力形式の違いをいったん吸収し、
  * 描画直前までの標準形として使う。
  */

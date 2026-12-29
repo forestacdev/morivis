@@ -1,3 +1,4 @@
+import { createGeoJson3DEntry } from '$routes/map/data/entries/model';
 import type { AnyTiles3DEntry, ThreeModelEntry } from '$routes/map/data/types/model';
 import type { Map as MapLibreMap } from '$routes/map/utils/maplibre';
 import { createTestPointCloud } from '$routes/map/utils/pointcloud/__fixtures__/test-point-cloud';
@@ -39,9 +40,7 @@ const mocks = vi.hoisted(() => {
 			createLayer: vi.fn(() => ({ id: '3d-model-layer' }))
 		},
 		threeLoaded: false,
-		loadDeck: vi.fn(),
-		deck: { setProps: vi.fn(), finalize: vi.fn() },
-		clearPointCloud: vi.fn(),
+		vectors: { setEntries: vi.fn(), dispose: vi.fn() },
 		fetch: vi.fn(),
 		tiles: { setEntries: vi.fn(), dispose: vi.fn() },
 		points: { setEntries: vi.fn(), dispose: vi.fn() },
@@ -184,16 +183,13 @@ vi.mock('$routes/map/utils/pointcloud/layer-manager', () => ({
 		createLayer = () => ({ id: 'uploaded-point-cloud-layer', type: 'custom' });
 	}
 }));
-vi.mock('$routes/map/utils/deck/runtime', async () => {
-	await mocks.loadDeck();
-	return {
-		MapboxOverlay: class {
-			setProps = mocks.deck.setProps;
-			finalize = mocks.deck.finalize;
-		},
-		clearPointCloudDataCache: mocks.clearPointCloud
-	};
-});
+vi.mock('$routes/map/utils/vector3d/layer-manager', () => ({
+	Vector3DLayerManager: class {
+		setEntries = mocks.vectors.setEntries;
+		dispose = mocks.vectors.dispose;
+		createLayer = () => ({ id: 'vector-3d-layer', type: 'custom' });
+	}
+}));
 vi.mock('$routes/map/utils/maplibre', () => ({
 	default: {
 		addProtocol: mocks.addProtocol,
@@ -255,19 +251,19 @@ afterEach(() => {
 });
 
 describe('地図ストアの破棄と再初期化', () => {
-	it('アップロード点群はdeck.glを読み込まず、Three.jsへ表示設定を渡す', async () => {
+	it('アップロード点群のThree.jsへ表示設定を渡す', async () => {
 		const map = await init();
 		const entry = createTestPointCloud();
 		await store.setPointCloudStyleEntries([entry]);
-		await store.setDeckModelStyleEntries([]);
-		expect(mocks.loadDeck).not.toHaveBeenCalled();
+		await store.setVector3DStyleEntries([]);
+		expect(mocks.vectors.setEntries).not.toHaveBeenCalled();
 		expect(map.addLayer).toHaveBeenCalledWith({
 			id: 'uploaded-point-cloud-layer',
 			type: 'custom'
 		}, undefined);
-		await store.setDeckModelVisibility(entry.id, false);
-		await store.setDeckModelOpacity(entry.id, 0.3);
-		await store.setDeckPointCloudPointSize(entry.id, 4);
+		await store.setModelVisibility(entry.id, false);
+		await store.setModelOpacity(entry.id, 0.3);
+		await store.setPointCloudPointSize(entry.id, 4);
 		expect(mocks.points.setEntries).toHaveBeenLastCalledWith([
 			expect.objectContaining({
 				style: expect.objectContaining({ visible: false, opacity: 0.3, pointSize: 4 })
@@ -284,11 +280,52 @@ describe('地図ストアの破棄と再初期化', () => {
 		expect(mocks.points.dispose).toHaveBeenCalledOnce();
 	});
 
+	it('3Dベクターの表示・透過・属性色を更新し、スタイル再読込で再登録する', async () => {
+		const map = await init();
+		const entry = createGeoJson3DEntry(
+			'test-vector',
+			{ type: 'FeatureCollection', features: [] },
+			'Point',
+			[0, 0, 1, 1]
+		);
+		await store.setVector3DStyleEntries([entry]);
+		expect(map.addLayer).toHaveBeenCalledWith(
+			{ id: 'vector-3d-layer', type: 'custom' },
+			undefined
+		);
+		await store.setModelVisibility(entry.id, false);
+		await store.setModelOpacity(entry.id, 0.3);
+		await store.setVector3DColor(entry.id, '#123456', 'color');
+		entry.style.wireframe = true;
+		entry.style.heightOffset = 12;
+		await store.setVector3DStyle(entry);
+		expect(mocks.vectors.setEntries).toHaveBeenLastCalledWith([
+			expect.objectContaining({
+				style: expect.objectContaining({
+					visible: false,
+					opacity: 0.3,
+					color: '#123456',
+					colorProperty: 'color',
+					wireframe: true,
+					heightOffset: 12
+				})
+			})
+		]);
+		vi.mocked(map.addLayer).mockClear();
+		map.handlers.get('style.load')?.({});
+		expect(map.addLayer).toHaveBeenCalledWith(
+			{ id: 'vector-3d-layer', type: 'custom' },
+			undefined
+		);
+		await store.setVector3DStyleEntries([]);
+		expect(mocks.vectors.dispose).toHaveBeenCalledOnce();
+	});
+
 	it('2D地図の破棄では未使用の3D runtimeを読み込まない', async () => {
 		await init();
 		store.remove();
 		expect(mocks.loadThree).not.toHaveBeenCalled();
-		expect(mocks.loadDeck).not.toHaveBeenCalled();
+		expect(mocks.vectors.setEntries).not.toHaveBeenCalled();
 		expect(mocks.tiles.dispose).not.toHaveBeenCalled();
 		expect(mocks.voxel.dispose).not.toHaveBeenCalled();
 	});
@@ -323,7 +360,14 @@ describe('地図ストアの破棄と再初期化', () => {
 			store.ensurePlaneGridProtocol
 		].forEach(ensure => ensure());
 		mocks.threeLoaded = true;
-		await store.setDeckOverlay([false]);
+		await store.setVector3DStyleEntries([
+			createGeoJson3DEntry(
+				'test-vector',
+				{ type: 'FeatureCollection', features: [] },
+				'Point',
+				[0, 0, 1, 1]
+			)
+		]);
 		await store.setTiles3DStyleEntries([{ id: 'test-tiles' } as AnyTiles3DEntry]);
 		await store.setPointCloudStyleEntries([createTestPointCloud()]);
 		store.remove();
@@ -332,7 +376,7 @@ describe('地図ストアの破棄と再初期化', () => {
 		expect(store.getMap()).toBeNull();
 		expect(store.isInitialized()).toBeNull();
 		expect(mocks.three.dispose).toHaveBeenCalledTimes(1);
-		expect(mocks.deck.finalize).toHaveBeenCalledTimes(1);
+		expect(mocks.vectors.dispose).toHaveBeenCalledTimes(1);
 		expect(mocks.tiles.dispose).toHaveBeenCalledTimes(1);
 		expect(mocks.tiles.setEntries).toHaveBeenLastCalledWith([]);
 		expect(mocks.points.dispose).toHaveBeenCalledTimes(1);
