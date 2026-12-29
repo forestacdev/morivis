@@ -21,6 +21,7 @@ const registerTestImage = async () => {
 		{ width = 20, height = 40 } = {}
 	) => [new Float32Array(width * height).fill(7)]);
 	const image = {
+		fileDirectory: { NewSubfileType: 0 },
 		getWidth: () => 20,
 		getHeight: () => 40,
 		getSamplesPerPixel: () => 1,
@@ -90,6 +91,7 @@ describe('COG登録時のプレビュー取得', () => {
 		async (imageCount) => {
 			const readRasters = vi.fn(async () => [new Float32Array(512 * 512).fill(7)]);
 			const image = {
+				fileDirectory: { NewSubfileType: 0 },
 				getWidth: () => 8192,
 				getHeight: () => 4096,
 				getSamplesPerPixel: () => 1,

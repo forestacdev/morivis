@@ -5,7 +5,7 @@
  * ラスターデータを geotiff.js の HTTP Range request で効率的に読み取る。
  */
 import { resolveCogProxyUrl } from '$routes/map/utils/platform/request';
-import type { GeoTIFF, GeoTIFFImage } from 'geotiff';
+import type { GeoTIFF, GeoTIFFImage, TypedArray } from 'geotiff';
 
 import { fromUrl } from '$routes/map/utils/formats/geotiff/reader';
 import proj4 from 'proj4';
@@ -34,9 +34,15 @@ export interface CogMetadata {
 	tileSize: 256 | 512;
 }
 
+interface CogImage {
+	image: GeoTIFFImage;
+	mask?: GeoTIFFImage;
+}
+
 interface CogConnection {
 	tiff: GeoTIFF;
-	images: GeoTIFFImage[]; // index 0 = full, 1+ = overviews
+	/** 元のIFD番号をキーにして保持する。マスクを除外しても番号を詰めない。 */
+	images: Map<number, CogImage>;
 	metadata: CogMetadata;
 	/** COGネイティブ座標系のbbox（ピクセルウィンドウ計算用） */
 	nativeBbox: [number, number, number, number];
@@ -49,7 +55,7 @@ const connections = new Map<string, CogConnection>();
 // --- タイルデータ LRU キャッシュ ---
 
 type TileResult = {
-	bands: (Float32Array | Uint8Array | Uint16Array)[];
+	bands: TypedArray[];
 	srcWidth: number;
 	srcHeight: number;
 	triangles: Triangle[] | null;
@@ -94,12 +100,12 @@ const cogDegreesPerPixel = (bbox: [number, number, number, number], width: numbe
 	(bbox[2] - bbox[0]) / width;
 
 /** ズームレベルに最適なオーバービューを選択 */
-const selectOverviewForZoom = (conn: CogConnection, z: number, tileSize: number): GeoTIFFImage => {
+const selectOverviewForZoom = (conn: CogConnection, z: number, tileSize: number): CogImage => {
 	const targetDpp = degreesPerPixel(z, tileSize);
 	return selectOverviewForResolution(conn, targetDpp);
 };
 
-const selectOverviewForResolution = (conn: CogConnection, targetDpp: number): GeoTIFFImage => {
+const selectOverviewForResolution = (conn: CogConnection, targetDpp: number): CogImage => {
 	const { overviews, bbox, fullWidth } = conn.metadata;
 
 	// フル解像度のdpp
@@ -119,7 +125,32 @@ const selectOverviewForResolution = (conn: CogConnection, targetDpp: number): Ge
 		}
 	}
 
-	return conn.images[bestIndex];
+	return conn.images.get(bestIndex)!;
+};
+
+/** データと同じ窓・最近傍補間で内部マスクを読み、無効画素を全バンドでNaNにする。 */
+const readMaskedBands = async (
+	{ image, mask }: CogImage,
+	options: { window: number[]; width: number; height: number; }
+): Promise<TileResult['bands']> => {
+	const [rasters, maskRasters] = await Promise.all([
+		image.readRasters(options),
+		mask?.readRasters({ ...options, samples: [0] })
+	]);
+	const bands = Array.from(rasters as TypedArray[]);
+	if (!maskRasters) return bands;
+	const validity = maskRasters[0] as ArrayLike<number>;
+	// NaNは既存の単バンド・RGB描画で透過になり、min/max集計からも除外される。
+	return bands.map(band => {
+		// 32bit整数・64bit浮動小数点は、マスク反映時に値やNoDataを丸めない。
+		const copy = band.BYTES_PER_ELEMENT <= 2 || band instanceof Float32Array
+			? Float32Array.from(band)
+			: Float64Array.from(band);
+		for (let i = 0; i < copy.length; i++) {
+			if (validity[i] === 0) copy[i] = NaN;
+		}
+		return copy;
+	});
 };
 
 // --- getMinMax ユーティリティ ---
@@ -252,23 +283,31 @@ export const CogTileManager = {
 
 		// オーバービュー情報を収集
 		const imageCount = await tiff.getImageCount();
-		const images: GeoTIFFImage[] = [fullImage];
-		const overviews: CogMetadata['overviews'] = [];
+		const images = new Map<number, CogImage>([[0, { image: fullImage }]]);
+		const masks = new Map<string, GeoTIFFImage>();
+		const sizeKey = (image: GeoTIFFImage) => `${image.getWidth()}x${image.getHeight()}`;
+		let overviews: CogMetadata['overviews'] = [];
 
 		for (let i = 1; i < imageCount; i++) {
-			try {
-				const ovr = await tiff.getImage(i);
-				const ovrW = ovr.getWidth();
-				const ovrH = ovr.getHeight();
-				// オーバービューはフル解像度より小さいはず
-				if (ovrW < fullWidth && ovrH < fullHeight) {
-					images.push(ovr);
-					overviews.push({ index: i, width: ovrW, height: ovrH });
-				}
-			} catch {
-				break;
+			const ovr = await tiff.getImage(i);
+			if (ovr.fileDirectory.NewSubfileType & 4) {
+				masks.set(sizeKey(ovr), ovr);
+				continue;
+			}
+			const ovrW = ovr.getWidth();
+			const ovrH = ovr.getHeight();
+			if (ovrW < fullWidth && ovrH < fullHeight && ovr.getSamplesPerPixel() === numBands) {
+				images.set(i, { image: ovr });
+				overviews.push({ index: i, width: ovrW, height: ovrH });
 			}
 		}
+		for (const source of images.values()) source.mask = masks.get(sizeKey(source.image));
+		// フル解像度にマスクがある場合、対応するマスクのない縮小画像は使わない。
+		// 異なる解像度のマスクを流用すると境界で有効画素がずれるため、元画像へ戻す。
+		if (images.get(0)!.mask) {
+			overviews = overviews.filter(overview => images.get(overview.index)!.mask);
+		}
+		overviews.sort((a, b) => b.width - a.width);
 
 		// ズームレベル計算
 		const fullDpp = cogDegreesPerPixel(bbox, fullWidth);
@@ -278,20 +317,21 @@ export const CogTileManager = {
 		const minZoom = Math.max(0, Math.floor(Math.log2(360 / (lowestDpp * 256))));
 
 		// サンプルmin/max（最小オーバービューまたはフル解像度が小さければそれ自体から）
-		const sampleImage = lowestOvr ? images[images.length - 1] : fullImage;
+		const sampleSource = images.get(lowestOvr?.index ?? 0)!;
+		const sampleImage = sampleSource.image;
 		// 縮小画像がない/大きい場合も、サムネイルのために全画素を読まない。
 		const sampleWidth = Math.min(512, sampleImage.getWidth());
 		const sampleHeight = Math.min(512, sampleImage.getHeight());
 		const sampleLeft = Math.floor((sampleImage.getWidth() - sampleWidth) / 2);
 		const sampleTop = Math.floor((sampleImage.getHeight() - sampleHeight) / 2);
-		const sampleRasters = await sampleImage.readRasters({
+		const sampleRasters = await readMaskedBands(sampleSource, {
 			window: [sampleLeft, sampleTop, sampleLeft + sampleWidth, sampleTop + sampleHeight],
 			width: sampleWidth,
 			height: sampleHeight
 		});
 		const sampleRanges: CogMetadata['sampleRanges'] = [];
 		for (let i = 0; i < numBands; i++) {
-			const band = sampleRasters[i] as Float32Array | Uint8Array | Uint16Array;
+			const band = sampleRasters[i];
 			sampleRanges.push(getMinMax(band, nodata));
 		}
 
@@ -322,7 +362,7 @@ export const CogTileManager = {
 
 		const sampleBands: ArrayLike<number>[] = [];
 		for (let i = 0; i < numBands; i++) {
-			sampleBands.push(sampleRasters[i] as Float32Array | Uint8Array | Uint16Array);
+			sampleBands.push(sampleRasters[i]);
 		}
 
 		return { metadata, sampleBands, sampleWidth, sampleHeight };
@@ -367,7 +407,8 @@ export const CogTileManager = {
 		if (cached) return cached;
 
 		// ズームレベルに最適なオーバービューを選択
-		const image = selectOverviewForZoom(conn, z, tileSize);
+		const source = selectOverviewForZoom(conn, z, tileSize);
+		const { image } = source;
 		const imgWidth = image.getWidth();
 		const imgHeight = image.getHeight();
 
@@ -407,16 +448,11 @@ export const CogTileManager = {
 		const srcWidth = Math.min(srcSize, winWidth);
 		const srcHeight = Math.min(srcSize, winHeight);
 
-		const rasters = await image.readRasters({
+		const bands = await readMaskedBands(source, {
 			window: [winLeft, winTop, winRight, winBottom],
 			width: srcWidth,
 			height: srcHeight
 		});
-
-		const bands: (Float32Array | Uint8Array | Uint16Array)[] = [];
-		for (let i = 0; i < rasters.length; i++) {
-			bands.push(rasters[i] as Float32Array | Uint8Array | Uint16Array);
-		}
 
 		// 三角形のソース座標をテクスチャUV (0-1) に変換
 		const actualLeft = nativeBbox[0] + (winLeft / imgWidth) * cogXRange;
@@ -467,7 +503,8 @@ export const CogTileManager = {
 			lonSpan / Math.max(targetWidth, 1),
 			latSpan / Math.max(targetHeight, 1)
 		);
-		const image = selectOverviewForResolution(conn, targetDpp);
+		const source = selectOverviewForResolution(conn, targetDpp);
+		const { image } = source;
 		const imgWidth = image.getWidth();
 		const imgHeight = image.getHeight();
 
@@ -491,16 +528,11 @@ export const CogTileManager = {
 		const winHeight = winBottom - winTop;
 		if (winWidth <= 0 || winHeight <= 0) return null;
 
-		const rasters = await image.readRasters({
+		const bands = await readMaskedBands(source, {
 			window: [winLeft, winTop, winRight, winBottom],
 			width: targetWidth,
 			height: targetHeight
 		});
-
-		const bands: (Float32Array | Uint8Array | Uint16Array)[] = [];
-		for (let i = 0; i < rasters.length; i++) {
-			bands.push(rasters[i] as Float32Array | Uint8Array | Uint16Array);
-		}
 
 		const actualLeft = nativeBbox[0] + (winLeft / imgWidth) * cogXRange;
 		const actualRight = nativeBbox[0] + (winRight / imgWidth) * cogXRange;
